@@ -76,6 +76,11 @@
       runningFor: '已进行 {elapsed}',
       took: '用时 {elapsed}',
       trainedScored: '已训练 {trained} · 已评测 {scored}',
+      dispatchDetails: '调度详情',
+      expand: '展开',
+      collapse: '收起',
+      resourcesSummary: '资源 {total} 个（活跃 {active}）',
+      policyHeader: '实验策略 · 默认资源 {resource} · 队列目标 {depth}',
       resourceRow: '{resource} · 运行中 {running} · 已批准 {approved} · 就绪 {ready}/{target} · 缺口 {gap}',
       canStart: ' · 可启动 {dispatch}',
       readyCode: '代码',
@@ -176,6 +181,11 @@
       runningFor: 'Running for {elapsed}',
       took: 'Took {elapsed}',
       trainedScored: 'Trained {trained} · Scored {scored}',
+      dispatchDetails: 'Dispatch details',
+      expand: 'Expand',
+      collapse: 'Collapse',
+      resourcesSummary: '{total} resource(s) ({active} active)',
+      policyHeader: 'Experiment policy · Default resource {resource} · Queue target {depth}',
       resourceRow: '{resource} · Running {running} · Approved {approved} · Ready {ready}/{target} · Gap {gap}',
       canStart: ' · Can start {dispatch}',
       readyCode: 'Code',
@@ -294,6 +304,7 @@
   let showDoneItems = false
   let showDoneRuns = false
   let showArchivedArch = false
+  let pipelineExpanded = localStorage.getItem('rsteam-ui:pipeline-open') === 'true'
   let selectedArchId = ''
   const expandedItems = new Set()
   const expandedRuns = new Set()
@@ -639,18 +650,62 @@
     const strip = $('pipelineSummary')
     strip.innerHTML = ''
     const p = state.pipeline ?? { trained: 0, scored: 0, resources: [] }
-    strip.appendChild(el('span', { className: 'pipeline-chip', textContent: t('trainedScored', { trained: p.trained, scored: p.scored }) }))
-    for (const r of p.resources ?? []) {
-      let text = t('resourceRow', {
-        resource: r.resource,
-        running: r.running,
-        approved: r.approved,
-        ready: r.ready,
-        target: r.target,
-        gap: r.gap
-      })
-      if (r.dispatch) text += t('canStart', { dispatch: r.dispatch })
-      strip.appendChild(el('span', { className: 'pipeline-chip', textContent: text }))
+    const resources = Array.isArray(p.resources) ? p.resources : []
+    const isResourceActive = (r) => r.running > 0 || r.approved > 0 || r.target > 0
+    const activeCount = resources.filter(isResourceActive).length
+    const hasPolicy = Boolean(state.policy?.objective || state.policy?.resource)
+    const hasDetails = resources.length > 0 || hasPolicy
+
+    const headLeft = el('div', { className: 'pipeline-head-left' }, [
+      el('span', { className: 'pipeline-chip', textContent: t('trainedScored', { trained: p.trained, scored: p.scored }) }),
+      resources.length > 0
+        ? el('span', { className: 'pipeline-chip', textContent: t('resourcesSummary', { total: resources.length, active: activeCount }) })
+        : null
+    ])
+    const head = el('div', { className: 'pipeline-head' }, [
+      headLeft,
+      hasDetails
+        ? el('button', {
+            className: 'btn btn-sm btn-ghost',
+            type: 'button',
+            'aria-expanded': String(pipelineExpanded),
+            textContent: pipelineExpanded ? `▾ ${t('collapse')}` : `▸ ${t('dispatchDetails')}`,
+            onClick: () => {
+              pipelineExpanded = !pipelineExpanded
+              localStorage.setItem('rsteam-ui:pipeline-open', String(pipelineExpanded))
+              renderExperiments()
+            }
+          })
+        : null
+    ])
+    strip.appendChild(head)
+
+    if (pipelineExpanded && hasDetails) {
+      const detail = el('div', { className: 'pipeline-detail' })
+      if (hasPolicy) {
+        const policyLine = t('policyHeader', {
+          resource: state.policy?.resource || '—',
+          depth: state.policy?.queueDepth ?? 2
+        })
+        detail.appendChild(el('div', { className: 'pipeline-policy', textContent: policyLine }))
+      }
+      const sorted = [...resources].sort((a, b) => (isResourceActive(a) ? 0 : 1) - (isResourceActive(b) ? 0 : 1))
+      for (const r of sorted) {
+        let text = t('resourceRow', {
+          resource: r.resource,
+          running: r.running,
+          approved: r.approved,
+          ready: r.ready,
+          target: r.target,
+          gap: r.gap
+        })
+        if (r.dispatch) text += t('canStart', { dispatch: r.dispatch })
+        detail.appendChild(el('span', {
+          className: `pipeline-chip${isResourceActive(r) ? '' : ' is-idle'}`,
+          textContent: text
+        }))
+      }
+      strip.appendChild(detail)
     }
 
     const body = $('expBody')
