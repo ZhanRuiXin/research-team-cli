@@ -15,22 +15,31 @@
         <div id="rootPath" class="root-path"></div>
       </div>
     </div>
-    <div class="topbar-actions">
-      <span id="statusDot" class="status-pill">Live</span>
-      <button id="refreshBtn" class="btn btn-ghost" type="button"></button>
-      <button id="langBtn" class="btn btn-ghost" type="button">EN</button>
-      <button id="themeBtn" class="btn btn-ghost" type="button">Dark</button>
+    <div class="topbar-right">
+      <div id="kpiStrip" class="kpi-strip"></div>
+      <div class="topbar-actions">
+        <span id="statusDot" class="status-pill">Live</span>
+        <button id="refreshBtn" class="btn btn-sm btn-ghost" type="button"></button>
+        <button id="langBtn" class="btn btn-sm btn-ghost" type="button">EN</button>
+        <button id="themeBtn" class="btn btn-sm btn-ghost" type="button">Dark</button>
+      </div>
     </div>
   </header>
 
-  <div id="pendingBanner" class="pending-banner hidden"></div>
-  <div id="toast" class="toast hidden"></div>
+  <div id="pendingBanner" class="pending-banner hidden">
+    <span id="pendingBannerText"></span>
+    <div id="pendingBannerActions" class="pending-actions"></div>
+  </div>
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
   <main class="layout">
     <section class="col col-left">
-      <article class="panel" id="worklogPanel">
+      <article class="panel" id="worklogPanel" data-panel="worklog">
         <header class="panel-head">
-          <h2 id="worklogTitle"></h2>
+          <button class="panel-toggle" type="button" data-toggle-panel="worklog" aria-expanded="true">
+            <span class="chevron" aria-hidden="true">▾</span>
+            <h2 id="worklogTitle"></h2>
+          </button>
           <div class="panel-controls">
             <label class="inline-label">
               <span id="decisionModeLabel"></span>
@@ -45,9 +54,12 @@
         <div id="worklogBody" class="panel-body"></div>
       </article>
 
-      <article class="panel" id="expPanel">
+      <article class="panel" id="expPanel" data-panel="exp">
         <header class="panel-head">
-          <h2 id="expTitle"></h2>
+          <button class="panel-toggle" type="button" data-toggle-panel="exp" aria-expanded="true">
+            <span class="chevron" aria-hidden="true">▾</span>
+            <h2 id="expTitle"></h2>
+          </button>
           <div class="panel-controls">
             <label class="inline-label">
               <span id="approvalModeLabel"></span>
@@ -63,25 +75,34 @@
         <div id="expBody" class="panel-body"></div>
       </article>
 
-      <article class="panel" id="litPanel">
+      <article class="panel" id="litPanel" data-panel="lit">
         <header class="panel-head">
-          <h2 id="litTitle"></h2>
+          <button class="panel-toggle" type="button" data-toggle-panel="lit" aria-expanded="true">
+            <span class="chevron" aria-hidden="true">▾</span>
+            <h2 id="litTitle"></h2>
+          </button>
         </header>
         <div id="litBody" class="panel-body"></div>
       </article>
 
-      <article class="panel" id="activityPanel">
+      <article class="panel" id="activityPanel" data-panel="activity">
         <header class="panel-head">
-          <h2 id="activityTitle"></h2>
+          <button class="panel-toggle" type="button" data-toggle-panel="activity" aria-expanded="true">
+            <span class="chevron" aria-hidden="true">▾</span>
+            <h2 id="activityTitle"></h2>
+          </button>
         </header>
         <div id="activityBody" class="panel-body"></div>
       </article>
     </section>
 
     <section class="col col-right">
-      <article class="panel arch-panel" id="archPanel">
+      <article class="panel arch-panel" id="archPanel" data-panel="arch">
         <header class="panel-head">
-          <h2 id="archTitle"></h2>
+          <button class="panel-toggle" type="button" data-toggle-panel="arch" aria-expanded="true">
+            <span class="chevron" aria-hidden="true">▾</span>
+            <h2 id="archTitle"></h2>
+          </button>
           <div class="panel-controls">
             <label class="inline-label checkbox-label">
               <input id="archAutoCheck" type="checkbox">
@@ -90,30 +111,32 @@
             <button id="toggleArchivedArch" class="btn btn-sm btn-ghost" type="button"></button>
           </div>
         </header>
-        <div id="archChips" class="arch-chips"></div>
-        <div id="archToolbar" class="arch-toolbar">
-          <div class="toolbar-group">
-            <button id="zoomOutBtn" class="btn btn-sm btn-ghost" type="button">−</button>
-            <span id="zoomLabel" class="zoom-label">100%</span>
-            <button id="zoomInBtn" class="btn btn-sm btn-ghost" type="button">+</button>
-            <button id="fitBtn" class="btn btn-sm btn-ghost" type="button">Fit</button>
+        <div class="arch-content">
+          <div id="archChips" class="arch-chips"></div>
+          <div id="archToolbar" class="arch-toolbar">
+            <div class="toolbar-group">
+              <button id="zoomOutBtn" class="btn btn-sm btn-ghost" type="button" aria-label="Zoom out">−</button>
+              <span id="zoomLabel" class="zoom-label">100%</span>
+              <button id="zoomInBtn" class="btn btn-sm btn-ghost" type="button" aria-label="Zoom in">+</button>
+              <button id="fitBtn" class="btn btn-sm btn-ghost" type="button">Fit</button>
+            </div>
+            <div class="toolbar-group">
+              <button id="quoteBtn" class="btn btn-sm btn-primary hidden" type="button"></button>
+              <button id="arrangeBtn" class="btn btn-sm btn-ghost" type="button"></button>
+              <button id="archiveBtn" class="btn btn-sm btn-ghost" type="button"></button>
+            </div>
           </div>
-          <div class="toolbar-group">
-            <button id="quoteBtn" class="btn btn-sm btn-primary hidden" type="button"></button>
-            <button id="arrangeBtn" class="btn btn-sm btn-ghost" type="button"></button>
-            <button id="archiveBtn" class="btn btn-sm btn-ghost" type="button"></button>
+          <div class="canvas-wrap" id="canvasWrap">
+            <svg id="archSvg" class="arch-svg"></svg>
+            <div id="nodeTooltip" class="node-tooltip hidden"></div>
           </div>
+          <div id="archMeta" class="arch-meta"></div>
+          <div id="archNotes" class="arch-notes"></div>
+          <form id="noteForm" class="note-form hidden">
+            <input id="noteInput" class="input" type="text" maxlength="800">
+            <button id="noteSubmitBtn" class="btn btn-sm btn-primary" type="submit"></button>
+          </form>
         </div>
-        <div class="canvas-wrap" id="canvasWrap">
-          <svg id="archSvg" class="arch-svg"></svg>
-          <div id="nodeTooltip" class="node-tooltip hidden"></div>
-        </div>
-        <div id="archMeta" class="arch-meta"></div>
-        <div id="archNotes" class="arch-notes"></div>
-        <form id="noteForm" class="note-form hidden">
-          <input id="noteInput" class="input" type="text" maxlength="800">
-          <button id="noteSubmitBtn" class="btn btn-sm btn-primary" type="submit"></button>
-        </form>
       </article>
     </section>
   </main>
@@ -124,7 +147,7 @@
         <span id="previewTitle" class="modal-title"></span>
         <div class="toolbar-group">
           <button id="previewOpenOsBtn" class="btn btn-sm btn-ghost" type="button"></button>
-          <button id="previewCloseBtn" class="btn btn-sm btn-ghost" type="button">×</button>
+          <button id="previewCloseBtn" class="btn btn-sm btn-ghost" type="button" aria-label="Close">×</button>
         </div>
       </div>
       <div id="previewBody" class="modal-body"></div>
