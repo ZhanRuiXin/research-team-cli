@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>rsteam — Research Workspace</title>
+  <link rel="stylesheet" href="/assets/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">rsteam</span>
+      <div class="brand-meta">
+        <div id="objective" class="objective">Loading…</div>
+        <div id="rootPath" class="root-path"></div>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <span id="statusDot" class="status-pill">Live</span>
+      <button id="refreshBtn" class="btn btn-ghost" type="button"></button>
+      <button id="langBtn" class="btn btn-ghost" type="button">EN</button>
+      <button id="themeBtn" class="btn btn-ghost" type="button">Dark</button>
+    </div>
+  </header>
+
+  <div id="pendingBanner" class="pending-banner hidden"></div>
+  <div id="toast" class="toast hidden"></div>
+
+  <main class="layout">
+    <section class="col col-left">
+      <article class="panel" id="worklogPanel">
+        <header class="panel-head">
+          <h2 id="worklogTitle"></h2>
+          <div class="panel-controls">
+            <label class="inline-label">
+              <span id="decisionModeLabel"></span>
+              <select id="decisionModeSelect" class="select">
+                <option value="human">human</option>
+                <option value="advisor">advisor</option>
+              </select>
+            </label>
+            <button id="toggleDoneItems" class="btn btn-sm btn-ghost" type="button"></button>
+          </div>
+        </header>
+        <div id="worklogBody" class="panel-body"></div>
+      </article>
+
+      <article class="panel" id="expPanel">
+        <header class="panel-head">
+          <h2 id="expTitle"></h2>
+          <div class="panel-controls">
+            <label class="inline-label">
+              <span id="approvalModeLabel"></span>
+              <select id="approvalModeSelect" class="select">
+                <option value="required">required</option>
+                <option value="auto">auto</option>
+              </select>
+            </label>
+            <button id="toggleDoneRuns" class="btn btn-sm btn-ghost" type="button"></button>
+          </div>
+        </header>
+        <div id="pipelineSummary" class="pipeline-strip"></div>
+        <div id="expBody" class="panel-body"></div>
+      </article>
+
+      <article class="panel" id="litPanel">
+        <header class="panel-head">
+          <h2 id="litTitle"></h2>
+        </header>
+        <div id="litBody" class="panel-body"></div>
+      </article>
+
+      <article class="panel" id="activityPanel">
+        <header class="panel-head">
+          <h2 id="activityTitle"></h2>
+        </header>
+        <div id="activityBody" class="panel-body"></div>
+      </article>
+    </section>
+
+    <section class="col col-right">
+      <article class="panel arch-panel" id="archPanel">
+        <header class="panel-head">
+          <h2 id="archTitle"></h2>
+          <div class="panel-controls">
+            <label class="inline-label checkbox-label">
+              <input id="archAutoCheck" type="checkbox">
+              <span id="archAutoLabel"></span>
+            </label>
+            <button id="toggleArchivedArch" class="btn btn-sm btn-ghost" type="button"></button>
+          </div>
+        </header>
+        <div id="archChips" class="arch-chips"></div>
+        <div id="archToolbar" class="arch-toolbar">
+          <div class="toolbar-group">
+            <button id="zoomOutBtn" class="btn btn-sm btn-ghost" type="button">−</button>
+            <span id="zoomLabel" class="zoom-label">100%</span>
+            <button id="zoomInBtn" class="btn btn-sm btn-ghost" type="button">+</button>
+            <button id="fitBtn" class="btn btn-sm btn-ghost" type="button">Fit</button>
+          </div>
+          <div class="toolbar-group">
+            <button id="quoteBtn" class="btn btn-sm btn-primary hidden" type="button"></button>
+            <button id="arrangeBtn" class="btn btn-sm btn-ghost" type="button"></button>
+            <button id="archiveBtn" class="btn btn-sm btn-ghost" type="button"></button>
+          </div>
+        </div>
+        <div class="canvas-wrap" id="canvasWrap">
+          <svg id="archSvg" class="arch-svg"></svg>
+          <div id="nodeTooltip" class="node-tooltip hidden"></div>
+        </div>
+        <div id="archMeta" class="arch-meta"></div>
+        <div id="archNotes" class="arch-notes"></div>
+        <form id="noteForm" class="note-form hidden">
+          <input id="noteInput" class="input" type="text" maxlength="800">
+          <button id="noteSubmitBtn" class="btn btn-sm btn-primary" type="submit"></button>
+        </form>
+      </article>
+    </section>
+  </main>
+
+  <div id="previewModal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <span id="previewTitle" class="modal-title"></span>
+        <div class="toolbar-group">
+          <button id="previewOpenOsBtn" class="btn btn-sm btn-ghost" type="button"></button>
+          <button id="previewCloseBtn" class="btn btn-sm btn-ghost" type="button">×</button>
+        </div>
+      </div>
+      <div id="previewBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <script src="/assets/app.js"></script>
+</body>
+</html>
