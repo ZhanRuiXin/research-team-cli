@@ -18,10 +18,10 @@
     <div class="topbar-right">
       <div id="kpiStrip" class="kpi-strip"></div>
       <div class="topbar-actions">
-        <span id="statusDot" class="status-pill">Live</span>
-        <button id="refreshBtn" class="btn btn-sm btn-ghost" type="button"></button>
+        <span id="statusDot" class="status-pill">实时</span>
+        <button id="refreshBtn" class="btn btn-sm btn-ghost" type="button">刷新</button>
         <button id="langBtn" class="btn btn-sm btn-ghost" type="button">EN</button>
-        <button id="themeBtn" class="btn btn-sm btn-ghost" type="button">Dark</button>
+        <button id="themeBtn" class="btn btn-sm btn-ghost" type="button">深色</button>
       </div>
     </div>
   </header>
@@ -44,8 +44,8 @@
             <label class="inline-label">
               <span id="decisionModeLabel"></span>
               <select id="decisionModeSelect" class="select">
-                <option value="human">human</option>
-                <option value="advisor">advisor</option>
+                <option value="human">人工决策</option>
+                <option value="advisor">智能决策</option>
               </select>
             </label>
             <button id="toggleDoneItems" class="btn btn-sm btn-ghost" type="button"></button>
@@ -64,8 +64,8 @@
             <label class="inline-label">
               <span id="approvalModeLabel"></span>
               <select id="approvalModeSelect" class="select">
-                <option value="required">required</option>
-                <option value="auto">auto</option>
+                <option value="required">需要审批</option>
+                <option value="auto">自动审批</option>
               </select>
             </label>
             <button id="toggleDoneRuns" class="btn btn-sm btn-ghost" type="button"></button>
@@ -118,7 +118,7 @@
               <button id="zoomOutBtn" class="btn btn-sm btn-ghost" type="button" aria-label="Zoom out">−</button>
               <span id="zoomLabel" class="zoom-label">100%</span>
               <button id="zoomInBtn" class="btn btn-sm btn-ghost" type="button" aria-label="Zoom in">+</button>
-              <button id="fitBtn" class="btn btn-sm btn-ghost" type="button">Fit</button>
+              <button id="fitBtn" class="btn btn-sm btn-ghost" type="button">适应窗口</button>
             </div>
             <div class="toolbar-group">
               <button id="quoteBtn" class="btn btn-sm btn-primary hidden" type="button"></button>

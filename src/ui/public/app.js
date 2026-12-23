@@ -1,14 +1,24 @@
 (() => {
+  /* Copy aligned 1:1 with dsh-research-team-preset/panel/i18n.js */
   const I18N = {
     zh: {
+      live: '实时',
+      offline: '离线',
+      dark: '深色',
+      light: '浅色',
       refresh: '刷新',
+      fit: '适应窗口',
       worklog: '工作项',
-      experiments: '实验队列',
-      literature: '文献列表',
+      experiments: '实验',
+      literature: '文献',
       activity: '最近动态',
-      architecture: '架构卡片',
-      decisionMode: '阻塞决策',
-      approvalMode: '实验审批',
+      architecture: '架构',
+      decisionMode: '阻塞项决策方式',
+      decisionHuman: '人工决策',
+      decisionAdvisor: '智能决策',
+      approvalMode: '实验审批方式',
+      approvalRequired: '需要审批',
+      approvalAuto: '自动审批',
       showDone: '显示已完成',
       hideDone: '隐藏已完成',
       showArchived: '显示已归档',
@@ -22,80 +32,242 @@
       arrange: '自动排布',
       archive: '归档',
       restore: '恢复',
-      copyQuote: '复制引用',
+      copyQuote: '引用',
       addNote: '添加备注',
       notePlaceholder: '为当前卡片或选中节点添加备注…',
-      openOs: '系统打开',
-      openZotero: '在 Zotero 打开',
-      pendingHuman: '有 {items} 个工作项、{runs} 个实验等待人工确认',
+      openOs: '打开',
+      openZotero: '在 Zotero 中打开',
+      pendingHuman: '有 {items} 个工作项、{runs} 个实验需要你验收/批准',
       jumpWorklog: '查看工作项',
       jumpExp: '查看实验',
       kpiItems: '活跃工作项',
       kpiRuns: '开放实验',
-      kpiPending: '待审批',
+      kpiPending: '待处理',
       noItems: '暂无工作项',
       noRuns: '暂无实验记录',
-      noLit: '暂无文献条目',
+      noLit: '还没有文献分类',
       noActivity: '暂无活动记录',
       noArch: '暂无架构卡片',
       noObjective: '尚未设置研究目标',
       returnReason: '退回原因：',
       cancelReason: '撤销原因（可选）：',
-      copied: '已复制到剪贴板',
+      copied: '已复制引用',
       updated: '已更新',
       errorPrefix: '操作失败：',
-      nativeOnly: '此文件为二进制格式，请点击右上角「系统打开」。',
-      checklist: '清单',
-      evidence: '证据'
+      nativeOnly: '无法在页面预览，请点击右上角「打开」用默认应用查看。',
+      checklist: '清单 {done}/{total}',
+      checklistLabel: '清单：',
+      evidenceCount: '证据 {count} 条',
+      evidenceLabel: '证据：',
+      stepsCount: '子步骤 {done}/{total}',
+      nextLabel: '下一步：',
+      blockedLabel: '阻塞：',
+      summaryLabel: '摘要：',
+      rangeLabel: '提交范围：',
+      linkedArch: '关联架构：',
+      deliverablesLabel: '交付文件：',
+      questionLabel: '问题：',
+      hypothesisLabel: '假设：',
+      ruleLabel: '判定：',
+      budgetLabel: '预算 {budget}',
+      budgetSourceLabel: '预算来源：{source}',
+      reasonLabel: '原因：',
+      seedsLabel: '种子：{seeds}',
+      runningFor: '已进行 {elapsed}',
+      took: '用时 {elapsed}',
+      trainedScored: '已训练 {trained} · 已评测 {scored}',
+      resourceRow: '{resource} · 运行中 {running} · 已批准 {approved} · 就绪 {ready}/{target} · 缺口 {gap}',
+      canStart: ' · 可启动 {dispatch}',
+      readyCode: '代码',
+      readyConfig: '配置',
+      readyLauncher: '启动',
+      readyReview: '复核',
+      quoteItem: '@工作项 #{id}「{title}」',
+      quoteRun: '@实验 {name}',
+      quoteArch: '@架构 {id} v{version} 节点 [{nodes}]',
+      toastItemAccept: '工作项已确认完成。',
+      toastItemReturn: '工作项已退回进行中。',
+      toastExpApprove: '实验已批准。',
+      toastExpReject: '实验已拒绝。',
+      toastExpCancel: '实验已撤销。',
+      toastApprovalAuto: '实验审批方式已设为自动审批。',
+      toastApprovalRequired: '实验审批方式已设为需要审批。',
+      toastDecisionAdvisor: '阻塞项改由顾问决策。',
+      toastDecisionHuman: '阻塞项改由你决策。',
+      toastArchAutoOn: '已开启架构卡自动归档。',
+      toastArchAutoOff: '已关闭架构卡自动归档。',
+      toastArchArchived: '已归档架构卡。',
+      toastArchRestored: '已恢复架构卡。',
+      toastArchArranged: '已完成自动排布。',
+      toastArchAnnotated: '已添加备注。'
     },
     en: {
+      live: 'Live',
+      offline: 'Offline',
+      dark: 'Dark',
+      light: 'Light',
       refresh: 'Refresh',
-      worklog: 'Worklog',
+      fit: 'Fit',
+      worklog: 'Work items',
       experiments: 'Experiments',
       literature: 'Literature',
       activity: 'Activity',
       architecture: 'Architecture',
-      decisionMode: 'Decision mode',
-      approvalMode: 'Approval mode',
-      showDone: 'Show finished',
-      hideDone: 'Hide finished',
+      decisionMode: 'Blocker decisions',
+      decisionHuman: 'Human',
+      decisionAdvisor: 'Advisor',
+      approvalMode: 'Experiment approval',
+      approvalRequired: 'Requires approval',
+      approvalAuto: 'Automatic',
+      showDone: 'Show completed',
+      hideDone: 'Hide completed',
       showArchived: 'Show archived',
       hideArchived: 'Hide archived',
       autoArchive: 'Auto-archive',
-      accept: 'Accept',
+      accept: 'Confirm',
       sendBack: 'Send back',
       approve: 'Approve',
       reject: 'Reject',
-      cancel: 'Cancel',
+      cancel: 'Withdraw',
       arrange: 'Arrange',
       archive: 'Archive',
       restore: 'Restore',
-      copyQuote: 'Copy quote',
+      copyQuote: 'Quote',
       addNote: 'Add note',
       notePlaceholder: 'Add a note to this card or selected nodes…',
-      openOs: 'Open in OS',
+      openOs: 'Open',
       openZotero: 'Open in Zotero',
-      pendingHuman: '{items} gated item(s) and {runs} run(s) await human action',
-      jumpWorklog: 'Go to worklog',
-      jumpExp: 'Go to runs',
+      pendingHuman: '{items} work item(s) and {runs} experiment(s) need your decision',
+      jumpWorklog: 'Work items',
+      jumpExp: 'Experiments',
       kpiItems: 'Active items',
       kpiRuns: 'Open runs',
       kpiPending: 'Pending',
       noItems: 'No work items yet',
-      noRuns: 'No experiment runs yet',
-      noLit: 'No reading-list entries yet',
+      noRuns: 'No experiments yet',
+      noLit: 'No literature categories yet',
       noActivity: 'No recent activity',
       noArch: 'No architecture cards yet',
-      noObjective: 'No objective set yet',
-      returnReason: 'Reason for returning:',
-      cancelReason: 'Cancel reason (optional):',
-      copied: 'Copied to clipboard',
+      noObjective: 'No research objective yet',
+      returnReason: 'Reason for sending back:',
+      cancelReason: 'Reason for withdrawal (optional):',
+      copied: 'Quote copied',
       updated: 'Updated',
-      errorPrefix: 'Action failed: ',
-      nativeOnly: 'Binary format — click "Open in OS" above.',
-      checklist: 'Checklist',
-      evidence: 'Evidence'
+      errorPrefix: 'Operation failed: ',
+      nativeOnly: 'Cannot preview in browser — click "Open" above.',
+      checklist: 'Checklist {done}/{total}',
+      checklistLabel: 'Checklist: ',
+      evidenceCount: 'Evidence: {count}',
+      evidenceLabel: 'Evidence: ',
+      stepsCount: 'Steps {done}/{total}',
+      nextLabel: 'Next: ',
+      blockedLabel: 'Blocked: ',
+      summaryLabel: 'Summary: ',
+      rangeLabel: 'Diff range: ',
+      linkedArch: 'Linked architecture: ',
+      deliverablesLabel: 'Deliverables: ',
+      questionLabel: 'Question: ',
+      hypothesisLabel: 'Hypothesis: ',
+      ruleLabel: 'Decision rule: ',
+      budgetLabel: 'Budget {budget}',
+      budgetSourceLabel: 'Budget source: {source}',
+      reasonLabel: 'Reason: ',
+      seedsLabel: 'Seeds: {seeds}',
+      runningFor: 'Running for {elapsed}',
+      took: 'Took {elapsed}',
+      trainedScored: 'Trained {trained} · Scored {scored}',
+      resourceRow: '{resource} · Running {running} · Approved {approved} · Ready {ready}/{target} · Gap {gap}',
+      canStart: ' · Can start {dispatch}',
+      readyCode: 'Code',
+      readyConfig: 'Config',
+      readyLauncher: 'Launcher',
+      readyReview: 'Review',
+      quoteItem: '@Work item #{id} "{title}"',
+      quoteRun: '@Experiment {name}',
+      quoteArch: '@Architecture {id} v{version} nodes [{nodes}]',
+      toastItemAccept: 'Work item confirmed complete.',
+      toastItemReturn: 'Work item moved back to in progress.',
+      toastExpApprove: 'Experiment approved.',
+      toastExpReject: 'Experiment rejected.',
+      toastExpCancel: 'Experiment withdrawn.',
+      toastApprovalAuto: 'Experiment approval is now automatic.',
+      toastApprovalRequired: 'Experiment approval is now required.',
+      toastDecisionAdvisor: 'Blockers are decided by the advisor now.',
+      toastDecisionHuman: 'Blockers are yours to decide now.',
+      toastArchAutoOn: 'Auto-archive enabled for architecture cards.',
+      toastArchAutoOff: 'Auto-archive disabled for architecture cards.',
+      toastArchArchived: 'Architecture card archived.',
+      toastArchRestored: 'Architecture card restored.',
+      toastArchArranged: 'Architecture card arranged.',
+      toastArchAnnotated: 'Note added.'
     }
+  }
+
+  const STATUS_LABELS = {
+    todo: { zh: '待办', en: 'To do' },
+    in_progress: { zh: '进行中', en: 'In progress' },
+    in_review: { zh: '待确认', en: 'Needs review' },
+    blocked: { zh: '阻塞', en: 'Blocked' },
+    done: { zh: '完成', en: 'Done' },
+    canceled: { zh: '已取消', en: 'Canceled' }
+  }
+
+  const RUN_STATE_LABELS = {
+    planned: { zh: '已登记', en: 'Registered' },
+    awaiting_approval: { zh: '待批准', en: 'Needs approval' },
+    approved: { zh: '已批准待启动', en: 'Approved, not started' },
+    running: { zh: '运行中', en: 'Running' },
+    completed: { zh: '已完成', en: 'Completed' },
+    stopped: { zh: '已停止', en: 'Stopped' },
+    failed: { zh: '失败', en: 'Failed' },
+    canceled: { zh: '已取消', en: 'Canceled' },
+    rejected: { zh: '已拒绝', en: 'Rejected' }
+  }
+
+  const NODE_KIND_LABELS = {
+    input: { zh: '输入', en: 'Input' },
+    data: { zh: '数据', en: 'Data' },
+    module: { zh: '模块', en: 'Module' },
+    output: { zh: '输出', en: 'Output' },
+    loss: { zh: '目标', en: 'Target' },
+    note: { zh: '说明', en: 'Note' }
+  }
+
+  const GROUP_LABELS = {
+    method: { zh: '方法', en: 'Method' },
+    model: { zh: '模型', en: 'Model' },
+    experiment: { zh: '实验', en: 'Experiment' },
+    pipeline: { zh: '流程', en: 'Pipeline' },
+    implementation: { zh: '实现', en: 'Implementation' },
+    data: { zh: '数据', en: 'Data' },
+    training: { zh: '训练', en: 'Training' },
+    architecture: { zh: '架构', en: 'Architecture' }
+  }
+
+  const ROLE_LABELS = {
+    advisor: { zh: '顾问', en: 'Advisor' },
+    designer: { zh: '设计', en: 'Designer' },
+    researcher: { zh: '文献', en: 'Researcher' },
+    data: { zh: '数据', en: 'Data' },
+    builder: { zh: '工程', en: 'Builder' },
+    runner: { zh: '实验', en: 'Runner' },
+    reviewer: { zh: '复核', en: 'Reviewer' },
+    writer: { zh: '写作', en: 'Writer' },
+    lead: { zh: '统筹', en: 'Lead' },
+    user: { zh: '用户', en: 'User' }
+  }
+
+  const BUDGET_SOURCE_LABELS = {
+    estimate: { zh: '估算', en: 'Estimate' },
+    user: { zh: '用户限定', en: 'User limit' },
+    environment: { zh: '环境限定', en: 'Environment limit' }
+  }
+
+  const ACTIVITY_TYPE_LABELS = {
+    progress: { zh: '进度', en: 'Progress' },
+    decision: { zh: '决策', en: 'Decision' },
+    evidence: { zh: '证据', en: 'Evidence' },
+    status: { zh: '状态', en: 'Status' }
   }
 
   const NODE_ACCENTS = {
@@ -139,10 +311,40 @@
     for (const [k, v] of Object.entries(vars)) text = text.replace(`{${k}}`, String(v))
     return text
   }
+  const mapLabel = (table, key) => {
+    const k = String(key ?? '')
+    return table[k]?.[lang] ?? k
+  }
+  const statusLabel = (s) => mapLabel(STATUS_LABELS, s)
+  const runStateLabel = (s) => mapLabel(RUN_STATE_LABELS, s)
+  const nodeKindLabel = (k) => mapLabel(NODE_KIND_LABELS, k)
+  const groupLabel = (g) => {
+    const raw = String(g ?? '')
+    return GROUP_LABELS[raw.toLowerCase()]?.[lang] ?? raw
+  }
+  const roleLabel = (r) => {
+    const raw = String(r ?? '')
+    return ROLE_LABELS[raw.toLowerCase()]?.[lang] ?? raw
+  }
+  const budgetSourceLabel = (s) => mapLabel(BUDGET_SOURCE_LABELS, s)
+  const activityTypeLabel = (k) => mapLabel(ACTIVITY_TYPE_LABELS, k)
+
+  function actionToast(payload) {
+    if (payload.op === 'item-decide') return payload.decision === 'accept' ? t('toastItemAccept') : t('toastItemReturn')
+    if (payload.op === 'exp-approve') return payload.decision === 'approved' ? t('toastExpApprove') : t('toastExpReject')
+    if (payload.op === 'exp-cancel') return t('toastExpCancel')
+    if (payload.op === 'approval-mode') return payload.mode === 'auto' ? t('toastApprovalAuto') : t('toastApprovalRequired')
+    if (payload.op === 'decision-mode') return payload.mode === 'advisor' ? t('toastDecisionAdvisor') : t('toastDecisionHuman')
+    if (payload.op === 'arch-auto') return payload.enabled ? t('toastArchAutoOn') : t('toastArchAutoOff')
+    if (payload.op === 'arch-archive') return payload.archived ? t('toastArchArchived') : t('toastArchRestored')
+    if (payload.op === 'arch-arrange') return t('toastArchArranged')
+    if (payload.op === 'arch-annotate') return t('toastArchAnnotated')
+    return t('updated')
+  }
 
   function applyTheme() {
     document.documentElement.setAttribute('data-theme', theme)
-    $('themeBtn').textContent = theme === 'dark' ? 'Light' : 'Dark'
+    $('themeBtn').textContent = theme === 'dark' ? t('light') : t('dark')
   }
 
   function applyPanelFolds() {
@@ -226,7 +428,7 @@
         lastStateSignature = JSON.stringify(data.state)
         render({ preserveScroll: true })
       }
-      showToast(t('updated'))
+      showToast(actionToast(payload))
     } catch (error) {
       showToast(t('errorPrefix') + error.message)
     }
@@ -239,7 +441,7 @@
       const data = await res.json()
       if (res.ok && data.ok) {
         const dot = $('statusDot')
-        dot.textContent = 'Live'
+        dot.textContent = t('live')
         dot.classList.remove('offline')
         const sig = JSON.stringify(data)
         if (!force && sig === lastStateSignature) return
@@ -251,7 +453,7 @@
       }
     } catch {
       const dot = $('statusDot')
-      dot.textContent = 'Offline'
+      dot.textContent = t('offline')
       dot.classList.add('offline')
     }
   }
@@ -273,12 +475,23 @@
 
   function formatDuration(ms) {
     if (!ms || ms < 1000) return ''
-    const totalMin = Math.floor(ms / 60000)
-    if (totalMin < 1) return `${Math.floor(ms / 1000)}s`
-    if (totalMin < 60) return `${totalMin}m`
+    const totalSec = Math.floor(ms / 1000)
+    if (totalSec < 60) return lang === 'zh' ? `${totalSec} 秒` : `${totalSec}s`
+    const totalMin = Math.floor(totalSec / 60)
+    if (totalMin < 60) return lang === 'zh' ? `${totalMin} 分钟` : `${totalMin} min`
     const h = Math.floor(totalMin / 60)
     const m = totalMin % 60
-    return m ? `${h}h ${m}m` : `${h}h`
+    if (h < 24) {
+      return lang === 'zh' ? (m ? `${h} 小时 ${m} 分` : `${h} 小时`) : (m ? `${h} h ${m} min` : `${h} h`)
+    }
+    const d = Math.floor(h / 24)
+    const rh = h % 24
+    return lang === 'zh' ? `${d} 天 ${rh} 小时` : `${d} d ${rh} h`
+  }
+
+  function archTitleOf(id) {
+    const card = (state?.architectures ?? []).find((c) => c.id === id)
+    return card?.title || id
   }
 
   function renderWorklog() {
@@ -305,9 +518,11 @@
     const needsAttn = item.status === 'in_review' && item.kind === 'gated'
     const card = el('div', { className: `row-card${needsAttn ? ' needs-attention' : ''}` })
     const subParts = []
-    if (item.checklistTotal > 0) subParts.push(`${t('checklist')} ${item.checklistDone}/${item.checklistTotal}`)
-    if (item.evidenceCount > 0) subParts.push(`${t('evidence')} ${item.evidenceCount}`)
-    if (steps.length > 0) subParts.push(`${steps.filter((s) => s.status === 'done' || s.status === 'canceled').length}/${steps.length} steps`)
+    if (item.checklistTotal > 0) subParts.push(t('checklist', { done: item.checklistDone, total: item.checklistTotal }))
+    if (item.evidenceCount > 0) subParts.push(t('evidenceCount', { count: item.evidenceCount }))
+    if (steps.length > 0) {
+      subParts.push(t('stepsCount', { done: steps.filter((s) => s.status === 'done' || s.status === 'canceled').length, total: steps.length }))
+    }
 
     const head = el('div', {
       className: 'row-head',
@@ -325,14 +540,14 @@
         subParts.length > 0 ? el('div', { className: 'row-sub', textContent: subParts.join(' · ') }) : null
       ]),
       el('div', { className: 'row-meta' }, [
-        item.owner ? el('span', { className: 'badge', textContent: item.owner }) : null,
-        el('span', { className: `badge badge-${item.status}`, textContent: item.status }),
+        item.owner ? el('span', { className: 'badge', textContent: roleLabel(item.owner) }) : null,
+        el('span', { className: `badge badge-${item.status}`, textContent: statusLabel(item.status) }),
         el('button', {
           className: 'btn btn-sm btn-ghost',
           type: 'button',
           textContent: '@',
-          title: `Copy @item:${item.id}`,
-          onClick: (e) => { e.stopPropagation(); copyText(`@item:${item.id}`) }
+          title: t('quoteItem', { id: item.id, title: item.title }),
+          onClick: (e) => { e.stopPropagation(); copyText(t('quoteItem', { id: item.id, title: item.title })) }
         })
       ])
     ])
@@ -340,35 +555,39 @@
 
     if (expanded) {
       const detail = el('div', { className: 'row-detail' })
-      if (item.next) detail.appendChild(el('div', { className: 'detail-kv' }, [el('strong', { textContent: 'Next: ' }), item.next]))
-      if (item.blocked) detail.appendChild(el('div', { className: 'detail-kv' }, [el('strong', { textContent: 'Blocked: ' }), item.blocked]))
-      if (item.summary) detail.appendChild(el('div', { className: 'detail-kv' }, [el('strong', { textContent: 'Summary: ' }), item.summary]))
+      if (item.next) detail.appendChild(el('div', { className: 'detail-kv' }, [el('strong', { textContent: t('nextLabel') }), item.next]))
+      if (item.blocked) detail.appendChild(el('div', { className: 'detail-kv' }, [el('strong', { textContent: t('blockedLabel') }), item.blocked]))
+      if (item.summary) detail.appendChild(el('div', { className: 'detail-kv' }, [el('strong', { textContent: t('summaryLabel') }), item.summary]))
       if (item.base || item.head) {
-        detail.appendChild(el('div', { className: 'detail-kv' }, [el('strong', { textContent: 'Range: ' }), `${item.base || '—'}..${item.head || 'HEAD'}`]))
+        detail.appendChild(el('div', { className: 'detail-kv' }, [el('strong', { textContent: t('rangeLabel') }), `${item.base || '—'}..${item.head || 'HEAD'}`]))
       }
       if (item.evidenceCount > 0) {
-        detail.appendChild(el('div', { className: 'detail-kv' }, [el('strong', { textContent: `${t('evidence')} (${item.evidenceCount}): ` }), (item.evidence ?? []).slice(0, 6).join(' · ')]))
+        detail.appendChild(el('div', { className: 'detail-kv' }, [
+          el('strong', { textContent: `${t('evidenceCount', { count: item.evidenceCount })}：` }),
+          (item.evidence ?? []).slice(0, 6).join(' · ')
+        ]))
       }
       if (item.checklist?.length) {
         const list = el('div', { className: 'detail-kv' })
-        list.appendChild(el('strong', { textContent: `${t('checklist')}: ` }))
+        list.appendChild(el('strong', { textContent: t('checklistLabel') }))
         list.appendChild(document.createTextNode(item.checklist.map((c) => `${c.done ? '☑' : '☐'} ${c.text}`).join('  ')))
         detail.appendChild(list)
       }
       if (item.architectures?.length) {
         const archRow = el('div', { className: 'detail-actions' })
+        archRow.appendChild(el('strong', { className: 'inline-label', textContent: t('linkedArch') }))
         for (const archId of item.architectures) {
           archRow.appendChild(el('button', {
             className: 'btn btn-sm',
             type: 'button',
-            textContent: `arch:${archId}`,
+            textContent: archTitleOf(archId),
+            title: archId,
             onClick: () => {
               selectedArchId = archId
               selectedNodes.clear()
               foldedPanels.arch = false
               applyPanelFolds()
-              renderArchitecture()
-              fitCanvas()
+              renderArchitecture(true)
             }
           }))
         }
@@ -376,6 +595,7 @@
       }
       if (item.deliverables?.length) {
         const delRow = el('div', { className: 'detail-actions' })
+        delRow.appendChild(el('strong', { className: 'inline-label', textContent: t('deliverablesLabel') }))
         for (const d of item.deliverables) {
           delRow.appendChild(el('button', {
             className: 'btn btn-sm',
@@ -419,12 +639,18 @@
     const strip = $('pipelineSummary')
     strip.innerHTML = ''
     const p = state.pipeline ?? { trained: 0, scored: 0, resources: [] }
-    strip.appendChild(el('span', { className: 'pipeline-chip', textContent: `trained: ${p.trained} · scored: ${p.scored}` }))
+    strip.appendChild(el('span', { className: 'pipeline-chip', textContent: t('trainedScored', { trained: p.trained, scored: p.scored }) }))
     for (const r of p.resources ?? []) {
-      strip.appendChild(el('span', {
-        className: 'pipeline-chip',
-        textContent: `${r.resource}: ${r.running} run · ready ${r.ready}/${r.target}${r.dispatch ? ` · next ${r.dispatch}` : ''}`
-      }))
+      let text = t('resourceRow', {
+        resource: r.resource,
+        running: r.running,
+        approved: r.approved,
+        ready: r.ready,
+        target: r.target,
+        gap: r.gap
+      })
+      if (r.dispatch) text += t('canStart', { dispatch: r.dispatch })
+      strip.appendChild(el('span', { className: 'pipeline-chip', textContent: text }))
     }
 
     const body = $('expBody')
@@ -441,9 +667,9 @@
       const card = el('div', { className: `row-card${needsAttn ? ' needs-attention' : ''}` })
       const dur = formatDuration(run.elapsedMs)
       const subParts = []
-      if (dur) subParts.push(dur)
-      if (run.seeds) subParts.push(`seeds: ${run.seeds}`)
-      if (run.budget) subParts.push(`budget: ${run.budget}`)
+      if (dur) subParts.push(run.state === 'running' ? t('runningFor', { elapsed: dur }) : t('took', { elapsed: dur }))
+      if (run.seeds) subParts.push(t('seedsLabel', { seeds: run.seeds }))
+      if (run.budget) subParts.push(t('budgetLabel', { budget: run.budget }))
 
       card.appendChild(el('div', {
         className: 'row-head',
@@ -462,25 +688,36 @@
         ]),
         el('div', { className: 'row-meta' }, [
           run.resource ? el('span', { className: 'badge', textContent: run.resource }) : null,
-          el('span', { className: `badge badge-${run.state}`, textContent: run.state }),
+          el('span', { className: `badge badge-${run.state}`, textContent: runStateLabel(run.state) }),
           el('button', {
             className: 'btn btn-sm btn-ghost',
             type: 'button',
             textContent: '@',
-            title: `Copy @run:${run.name}`,
-            onClick: (e) => { e.stopPropagation(); copyText(`@run:${run.name}`) }
+            title: t('quoteRun', { name: run.name }),
+            onClick: (e) => { e.stopPropagation(); copyText(t('quoteRun', { name: run.name })) }
           })
         ])
       ]))
       if (expanded) {
         const detail = el('div', { className: 'row-detail' })
-        if (run.hypothesis) detail.appendChild(el('div', { className: 'detail-kv' }, [el('strong', { textContent: 'Hypothesis: ' }), run.hypothesis]))
-        if (run.decisionRule) detail.appendChild(el('div', { className: 'detail-kv' }, [el('strong', { textContent: 'Rule: ' }), run.decisionRule]))
-        if (run.budget) detail.appendChild(el('div', { className: 'detail-kv' }, [el('strong', { textContent: 'Budget: ' }), `${run.budget} (${run.budgetSource})`]))
-        if (run.blocker) detail.appendChild(el('div', { className: 'detail-kv' }, [el('strong', { textContent: 'Blocker: ' }), run.blocker]))
-        if (run.reason) detail.appendChild(el('div', { className: 'detail-kv' }, [el('strong', { textContent: 'Reason: ' }), run.reason]))
+        if (run.hypothesis) detail.appendChild(el('div', { className: 'detail-kv' }, [el('strong', { textContent: t('hypothesisLabel') }), run.hypothesis]))
+        if (run.decisionRule) detail.appendChild(el('div', { className: 'detail-kv' }, [el('strong', { textContent: t('ruleLabel') }), run.decisionRule]))
+        if (run.budget) {
+          detail.appendChild(el('div', { className: 'detail-kv' }, [
+            el('strong', { textContent: t('budgetLabel', { budget: run.budget }) }),
+            ` · ${t('budgetSourceLabel', { source: budgetSourceLabel(run.budgetSource || 'estimate') })}`
+          ]))
+        }
+        if (run.blocker) detail.appendChild(el('div', { className: 'detail-kv' }, [el('strong', { textContent: t('blockedLabel') }), run.blocker]))
+        if (run.reason) detail.appendChild(el('div', { className: 'detail-kv' }, [el('strong', { textContent: t('reasonLabel') }), run.reason]))
+        if (run.evidence) detail.appendChild(el('div', { className: 'detail-kv' }, [el('strong', { textContent: t('evidenceLabel') }), run.evidence]))
         const readyPills = el('div', { className: 'detail-pills' })
-        for (const [label, ok] of [['code', run.codeReady], ['config', run.configReady], ['launcher', run.launcherReady], ['review', run.reviewReady]]) {
+        for (const [label, ok] of [
+          [t('readyCode'), run.codeReady],
+          [t('readyConfig'), run.configReady],
+          [t('readyLauncher'), run.launcherReady],
+          [t('readyReview'), run.reviewReady]
+        ]) {
           readyPills.appendChild(el('span', { className: `badge${ok ? ' badge-ready-ok' : ''}`, textContent: `${ok ? '✓' : '○'} ${label}` }))
         }
         detail.appendChild(readyPills)
@@ -558,6 +795,16 @@
     }
   }
 
+  function formatActivitySummary(row) {
+    if (row.type === 'status') {
+      const parts = String(row.summary ?? '').split(/\s*->\s*/)
+      if (parts.length === 2) {
+        return `${statusLabel(parts[0])} → ${statusLabel(parts[1])}`
+      }
+    }
+    return row.summary
+  }
+
   function renderActivity() {
     const body = $('activityBody')
     body.innerHTML = ''
@@ -567,10 +814,11 @@
       return
     }
     for (const row of rows.slice(0, 15)) {
+      const badgeText = row.by ? roleLabel(row.by) : activityTypeLabel(row.type)
       body.appendChild(el('div', { className: 'activity-row' }, [
         el('span', { className: 'activity-at', textContent: String(row.at || '').slice(5, 16).replace('T', ' ') }),
-        el('span', { className: 'badge', textContent: row.by || row.type }),
-        el('span', { className: 'activity-text', textContent: `${row.ref ? `${row.ref}: ` : ''}${row.summary}` })
+        el('span', { className: 'badge', textContent: badgeText }),
+        el('span', { className: 'activity-text', textContent: `${row.ref ? `${row.ref}: ` : ''}${formatActivitySummary(row)}` })
       ]))
     }
   }
@@ -629,13 +877,11 @@
     const rect = { x: Math.round(cx - lw / 2), y: Math.round(cy - lh / 2), w: lw, h: lh }
     const hits = nodes.filter((n) => rectsOverlap(rect, n, 3))
     if (hits.length === 0) return { x: rect.x, y: rect.y, leader: false }
-    // Try placing cleanly above the colliding boxes
     const minTop = Math.min(...hits.map((n) => n.y))
     const above = { x: rect.x, y: Math.round(minTop - lh - 6), w: lw, h: lh }
     if (!nodes.some((n) => rectsOverlap(above, n, 2))) {
       return { x: above.x, y: above.y, leader: true }
     }
-    // Fallback: cleanly below the colliding boxes
     const maxBottom = Math.max(...hits.map((n) => n.y + n.h))
     return { x: rect.x, y: Math.round(maxBottom + 6), w: lw, h: lh, leader: true }
   }
@@ -684,8 +930,9 @@
           }
         }))
       }
+      const localizedGroup = groupLabel(groupName)
       chips.appendChild(el('div', { className: 'chip-group' }, [
-        el('span', { className: 'chip-group-label', title: groupName, textContent: groupName }),
+        el('span', { className: 'chip-group-label', title: localizedGroup, textContent: localizedGroup }),
         chipList
       ]))
     }
@@ -786,7 +1033,7 @@
 
       const badge = document.createElementNS('http://www.w3.org/1999/xhtml', 'div')
       badge.className = 'arch-node-badge'
-      badge.textContent = node.kind
+      badge.textContent = nodeKindLabel(node.kind)
       box.appendChild(badge)
 
       const title = document.createElementNS('http://www.w3.org/1999/xhtml', 'div')
@@ -812,7 +1059,7 @@
         if (dragging) return
         const tt = $('nodeTooltip')
         tt.innerHTML = ''
-        tt.appendChild(el('div', { className: 'tt-id', textContent: `${node.kind} · ${node.id}` }))
+        tt.appendChild(el('div', { className: 'tt-id', textContent: `${nodeKindLabel(node.kind)} · ${node.id}` }))
         tt.appendChild(el('div', { className: 'tt-label', textContent: node.label }))
         if (node.description) tt.appendChild(el('div', { textContent: node.description }))
         tt.classList.remove('hidden')
@@ -841,12 +1088,14 @@
     $('arrangeBtn').textContent = t('arrange')
     $('quoteBtn').classList.toggle('hidden', selectedNodes.size === 0)
     $('quoteBtn').textContent = `${t('copyQuote')} (${selectedNodes.size})`
-    meta.textContent = `${card.id} · v${card.version}${card.description ? ` — ${card.description}` : ''}`
+    meta.textContent = `${card.title} v${card.version}${card.description ? ` — ${card.description}` : ''}`
 
+    const nodeLabelById = new Map((card.nodes ?? []).map((n) => [n.id, n.label || n.id]))
     for (const note of card.notes ?? []) {
+      const targetLabels = (note.targets ?? []).map((id) => nodeLabelById.get(id) || id)
       notes.appendChild(el('div', {
         className: 'note-item',
-        textContent: `${note.targets?.length ? `[${note.targets.join(', ')}] ` : ''}${note.text}`
+        textContent: `${targetLabels.length ? `[${targetLabels.join('、')}] ` : ''}${note.text}`
       }))
     }
     $('noteForm').classList.remove('hidden')
@@ -867,7 +1116,7 @@
 
   async function openPreview(deliverable) {
     previewFilePath = deliverable.path
-    $('previewTitle').textContent = deliverable.path
+    $('previewTitle').textContent = deliverable.label || deliverable.path
     $('previewOpenOsBtn').textContent = t('openOs')
     const body = $('previewBody')
     body.innerHTML = ''
@@ -888,6 +1137,19 @@
     $('previewModal').classList.remove('hidden')
   }
 
+  function updateSelectLabels() {
+    const dec = $('decisionModeSelect')
+    for (const opt of dec.options) {
+      if (opt.value === 'human') opt.textContent = t('decisionHuman')
+      if (opt.value === 'advisor') opt.textContent = t('decisionAdvisor')
+    }
+    const app = $('approvalModeSelect')
+    for (const opt of app.options) {
+      if (opt.value === 'required') opt.textContent = t('approvalRequired')
+      if (opt.value === 'auto') opt.textContent = t('approvalAuto')
+    }
+  }
+
   function render({ preserveScroll = true, autoFit = false } = {}) {
     if (!state) return
     const savedScroll = preserveScroll ? captureScrolls() : null
@@ -895,7 +1157,12 @@
     $('objective').textContent = state.worklog?.objective || t('noObjective')
     $('rootPath').textContent = state.root
     $('refreshBtn').textContent = t('refresh')
+    $('fitBtn').textContent = t('fit')
     $('langBtn').textContent = lang === 'zh' ? 'EN' : '中文'
+    $('themeBtn').textContent = theme === 'dark' ? t('light') : t('dark')
+    const dot = $('statusDot')
+    dot.textContent = dot.classList.contains('offline') ? t('offline') : t('live')
+
     $('worklogTitle').textContent = `${t('worklog')} (${state.itemsTotal ?? 0})`
     $('expTitle').textContent = `${t('experiments')} (${state.openRunsTotal ?? 0}/${state.runsTotal ?? 0})`
     $('litTitle').textContent = `${t('literature')} (${state.literature?.count ?? 0})`
@@ -908,6 +1175,7 @@
     $('toggleDoneRuns').textContent = showDoneRuns ? t('hideDone') : t('showDone')
     $('toggleArchivedArch').textContent = showArchivedArch ? t('hideArchived') : t('showArchived')
 
+    updateSelectLabels()
     $('decisionModeSelect').value = state.decisionMode || 'human'
     $('approvalModeSelect').value = state.experimentSettings?.approval || 'required'
     $('archAutoCheck').checked = Boolean(state.autoArchiveArchitectures)
@@ -990,7 +1258,11 @@
   $('archiveBtn').addEventListener('click', () => { const c = currentCard(); if (c) postAction({ op: 'arch-archive', id: c.id, archived: !c.archived }) })
   $('quoteBtn').addEventListener('click', () => {
     const c = currentCard()
-    if (c && selectedNodes.size > 0) copyText(`@arch:${c.id}@v${c.version} nodes:[${[...selectedNodes].join(',')}]`)
+    if (c && selectedNodes.size > 0) {
+      const nodeLabelById = new Map((c.nodes ?? []).map((n) => [n.id, n.label || n.id]))
+      const names = [...selectedNodes].map((id) => nodeLabelById.get(id) || id).join(', ')
+      copyText(t('quoteArch', { id: c.id, version: c.version, nodes: names }))
+    }
   })
   $('noteForm').addEventListener('submit', (e) => {
     e.preventDefault()

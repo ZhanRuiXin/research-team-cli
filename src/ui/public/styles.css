@@ -419,7 +419,7 @@ html, body {
   font-weight: 600;
   padding: 2px 7px;
   border-radius: 999px;
-  text-transform: lowercase;
+  text-transform: none;
   background: var(--surface-alt);
   color: var(--muted);
   white-space: nowrap;
@@ -616,8 +616,8 @@ html, body {
   font-size: 9px;
   line-height: 13px;
   font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  text-transform: none;
   padding: 0 5px;
   border-radius: 3px;
   color: #fff;
