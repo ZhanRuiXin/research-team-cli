@@ -8,6 +8,17 @@
       light: '浅色',
       refresh: '刷新',
       fit: '适应窗口',
+      zoomIn: '放大',
+      zoomOut: '缩小',
+      resizerTitle: '拖动调整高度，双击恢复默认',
+      archCatalogCollapse: '收起目录',
+      archCatalogExpand: '展开目录 ({count})',
+      archNotesToggle: '说明与备注',
+      archNotesCount: '说明与备注 ({count})',
+      archNotesHide: '收起备注',
+      noArchNotes: '暂无备注',
+      noLitEntries: '该分类暂无文献',
+      moreEvidence: '… 另有 {count} 条证据',
       worklog: '工作项',
       experiments: '实验',
       literature: '文献',
@@ -113,6 +124,17 @@
       light: 'Light',
       refresh: 'Refresh',
       fit: 'Fit',
+      zoomIn: 'Zoom in',
+      zoomOut: 'Zoom out',
+      resizerTitle: 'Drag to resize height, double-click to reset',
+      archCatalogCollapse: 'Hide catalog',
+      archCatalogExpand: 'All cards ({count})',
+      archNotesToggle: 'Notes & info',
+      archNotesCount: 'Notes & info ({count})',
+      archNotesHide: 'Hide notes',
+      noArchNotes: 'No notes yet',
+      noLitEntries: 'No entries in this category',
+      moreEvidence: '… {count} more evidence item(s)',
       worklog: 'Work items',
       experiments: 'Experiments',
       literature: 'Literature',
@@ -305,6 +327,8 @@
   let showDoneRuns = false
   let showArchivedArch = false
   let pipelineExpanded = localStorage.getItem('rsteam-ui:pipeline-open') === 'true'
+  let archChipsOpen = localStorage.getItem('rsteam-ui:arch-chips-open') !== 'false'
+  let archNotesOpen = localStorage.getItem('rsteam-ui:arch-notes-open') === 'true'
   let selectedArchId = ''
   const expandedItems = new Set()
   const expandedRuns = new Set()
@@ -335,7 +359,14 @@
   }
   const roleLabel = (r) => {
     const raw = String(r ?? '')
-    return ROLE_LABELS[raw.toLowerCase()]?.[lang] ?? raw
+    const exact = ROLE_LABELS[raw.toLowerCase()]?.[lang]
+    if (exact) return exact
+    const match = raw.match(/^([a-z]+)([-_]\d+)$/i)
+    if (match) {
+      const base = ROLE_LABELS[match[1].toLowerCase()]?.[lang]
+      if (base) return `${base}${match[2]}`
+    }
+    return raw
   }
   const budgetSourceLabel = (s) => mapLabel(BUDGET_SOURCE_LABELS, s)
   const activityTypeLabel = (k) => mapLabel(ACTIVITY_TYPE_LABELS, k)
@@ -527,7 +558,7 @@
   function renderItemCard(item, steps = []) {
     const expanded = expandedItems.has(item.id)
     const needsAttn = item.status === 'in_review' && item.kind === 'gated'
-    const card = el('div', { className: `row-card${needsAttn ? ' needs-attention' : ''}` })
+    const card = el('div', { className: `row-card${needsAttn ? ' needs-attention' : ''}${expanded ? ' is-expanded' : ''}` })
     const subParts = []
     if (item.checklistTotal > 0) subParts.push(t('checklist', { done: item.checklistDone, total: item.checklistTotal }))
     if (item.evidenceCount > 0) subParts.push(t('evidenceCount', { count: item.evidenceCount }))
@@ -573,16 +604,32 @@
         detail.appendChild(el('div', { className: 'detail-kv' }, [el('strong', { textContent: t('rangeLabel') }), `${item.base || '—'}..${item.head || 'HEAD'}`]))
       }
       if (item.evidenceCount > 0) {
-        detail.appendChild(el('div', { className: 'detail-kv' }, [
-          el('strong', { textContent: `${t('evidenceCount', { count: item.evidenceCount })}：` }),
-          (item.evidence ?? []).slice(0, 6).join(' · ')
-        ]))
+        const evidenceItems = item.evidence ?? []
+        const list = el('ul', { className: 'detail-list' })
+        for (const ev of evidenceItems.slice(0, 8)) {
+          list.appendChild(el('li', { className: 'detail-list-item', textContent: ev }))
+        }
+        const section = el('div', { className: 'detail-section' }, [
+          el('strong', { className: 'detail-section-label', textContent: `${t('evidenceCount', { count: item.evidenceCount })}：` }),
+          list,
+          evidenceItems.length > 8
+            ? el('div', { className: 'detail-more', textContent: t('moreEvidence', { count: evidenceItems.length - 8 }) })
+            : null
+        ])
+        detail.appendChild(section)
       }
       if (item.checklist?.length) {
-        const list = el('div', { className: 'detail-kv' })
-        list.appendChild(el('strong', { textContent: t('checklistLabel') }))
-        list.appendChild(document.createTextNode(item.checklist.map((c) => `${c.done ? '☑' : '☐'} ${c.text}`).join('  ')))
-        detail.appendChild(list)
+        const list = el('ul', { className: 'detail-checklist' })
+        for (const c of item.checklist) {
+          list.appendChild(el('li', { className: `detail-check-item${c.done ? ' is-done' : ''}` }, [
+            el('span', { className: 'check-icon', textContent: c.done ? '☑' : '☐' }),
+            el('span', { textContent: c.text })
+          ]))
+        }
+        detail.appendChild(el('div', { className: 'detail-section' }, [
+          el('strong', { className: 'detail-section-label', textContent: t('checklistLabel') }),
+          list
+        ]))
       }
       if (item.architectures?.length) {
         const archRow = el('div', { className: 'detail-actions' })
@@ -719,7 +766,7 @@
     for (const run of runs) {
       const expanded = expandedRuns.has(run.name)
       const needsAttn = run.state === 'awaiting_approval'
-      const card = el('div', { className: `row-card${needsAttn ? ' needs-attention' : ''}` })
+      const card = el('div', { className: `row-card${needsAttn ? ' needs-attention' : ''}${expanded ? ' is-expanded' : ''}` })
       const dur = formatDuration(run.elapsedMs)
       const subParts = []
       if (dur) subParts.push(run.state === 'running' ? t('runningFor', { elapsed: dur }) : t('took', { elapsed: dur }))
@@ -834,6 +881,9 @@
       ]))
       if (isOpen) {
         const list = el('div', { className: 'lit-entries' })
+        if (cat.entries.length === 0) {
+          list.appendChild(el('div', { className: 'empty empty-compact', textContent: t('noLitEntries') }))
+        }
         for (const entry of cat.entries) {
           list.appendChild(el('div', { className: 'lit-entry' }, [
             el('div', { className: 'lit-title', textContent: `${entry.title}${entry.year ? ` (${entry.year})` : ''}` }),
@@ -891,10 +941,7 @@
 
   function applyCanvasHeight() {
     const wrap = $('canvasWrap')
-    const sidebar = document.querySelector('.arch-sidebar')
     if (wrap) wrap.style.height = `${canvasHeight}px`
-    if (sidebar && window.innerWidth > 980) sidebar.style.maxHeight = `${canvasHeight + 7}px`
-    else if (sidebar) sidebar.style.maxHeight = ''
   }
 
   function fitCanvas() {
@@ -905,7 +952,7 @@
     const ch = Math.max(120, wrap.clientHeight)
     const w = card.canvas?.width || 520
     const h = card.canvas?.height || 300
-    const scale = Math.max(0.4, Math.min(1.25, Math.min((cw - 40) / w, (ch - 56) / h)))
+    const scale = Math.max(0.15, Math.min(1.25, Math.min((cw - 48) / w, (ch - 56) / h)))
     view = {
       scale,
       x: Math.round((cw - w * scale) / 2),
@@ -957,17 +1004,47 @@
     )
   }
 
-  function placeEdgeLabel(cx, cy, lw, lh, nodes) {
-    const rect = { x: Math.round(cx - lw / 2), y: Math.round(cy - lh / 2), w: lw, h: lh }
-    const hits = nodes.filter((n) => rectsOverlap(rect, n, 3))
-    if (hits.length === 0) return { x: rect.x, y: rect.y, leader: false }
-    const minTop = Math.min(...hits.map((n) => n.y))
-    const above = { x: rect.x, y: Math.round(minTop - lh - 6), w: lw, h: lh }
-    if (!nodes.some((n) => rectsOverlap(above, n, 2))) {
-      return { x: above.x, y: above.y, leader: true }
+  function overlapArea(a, b, pad = 3) {
+    const x1 = Math.max(a.x - pad, b.x)
+    const y1 = Math.max(a.y - pad, b.y)
+    const x2 = Math.min(a.x + a.w + pad, b.x + b.w)
+    const y2 = Math.min(a.y + a.h + pad, b.y + b.h)
+    return x2 > x1 && y2 > y1 ? (x2 - x1) * (y2 - y1) : 0
+  }
+
+  function placeEdgeLabel(cx, cy, lw, lh, nodes, placedLabels = []) {
+    const obstacles = [...nodes, ...placedLabels]
+    const rect = { x: Math.round(cx - lw / 2), y: Math.round(cy - lh / 2), w: lw, h: lh, leader: false }
+    if (obstacles.every((o) => !rectsOverlap(rect, o, 3))) return rect
+
+    const candidates = [rect]
+    const nodeHits = nodes.filter((n) => rectsOverlap(rect, n, 3))
+    if (nodeHits.length > 0) {
+      const minTop = Math.min(...nodeHits.map((n) => n.y))
+      const maxBottom = Math.max(...nodeHits.map((n) => n.y + n.h))
+      candidates.push({ x: rect.x, y: Math.round(minTop - lh - 6), w: lw, h: lh, leader: true })
+      candidates.push({ x: rect.x, y: Math.round(maxBottom + 6), w: lw, h: lh, leader: true })
     }
-    const maxBottom = Math.max(...hits.map((n) => n.y + n.h))
-    return { x: rect.x, y: Math.round(maxBottom + 6), w: lw, h: lh, leader: true }
+    for (const dy of [-20, 20, -38, 38, -56, 56, -74, 74]) {
+      candidates.push({ x: rect.x, y: rect.y + dy, w: lw, h: lh, leader: true })
+    }
+    for (const dx of [-(lw * 0.65), lw * 0.65]) {
+      for (const dy of [-20, 20, -40, 40]) {
+        candidates.push({ x: Math.round(rect.x + dx), y: rect.y + dy, w: lw, h: lh, leader: true })
+      }
+    }
+
+    let best = candidates[0]
+    let bestArea = Infinity
+    for (const cand of candidates) {
+      if (obstacles.every((o) => !rectsOverlap(cand, o, 3))) return cand
+      const area = obstacles.reduce((sum, o) => sum + overlapArea(cand, o, 3), 0)
+      if (area < bestArea) {
+        bestArea = area
+        best = cand
+      }
+    }
+    return best
   }
 
   function renderArchitecture(forceFit = false) {
@@ -1005,31 +1082,73 @@
       if (!groups.has(g)) groups.set(g, [])
       groups.get(g).push(c)
     }
-    for (const [groupName, list] of groups) {
-      const chipList = el('div', { className: 'chip-list' })
-      for (const c of list) {
-        chipList.appendChild(el('button', {
-          className: `chip${c.id === card.id ? ' active' : ''}${c.archived ? ' archived' : ''}`,
+    const sortedGroups = [...groups.entries()].sort((a, b) =>
+      a[0].localeCompare(b[0], undefined, { numeric: true, sensitivity: 'base' })
+    )
+    const canToggleChips = visible.length > 4
+    if (!archChipsOpen && canToggleChips) {
+      chips.appendChild(el('div', { className: 'arch-chips-summary' }, [
+        el('div', { className: 'arch-chips-summary-left' }, [
+          el('span', { className: 'badge', textContent: groupLabel(card.group || '架构') }),
+          el('span', { className: 'chip active', textContent: `${card.title} v${card.version}` })
+        ]),
+        el('button', {
+          className: 'btn btn-sm btn-ghost',
           type: 'button',
-          title: c.description || c.title,
-          textContent: `${c.title} v${c.version}`,
+          'aria-expanded': 'false',
+          textContent: `▸ ${t('archCatalogExpand', { count: visible.length })}`,
           onClick: () => {
-            selectedArchId = c.id
-            selectedNodes.clear()
-            renderArchitecture(true)
+            archChipsOpen = true
+            localStorage.setItem('rsteam-ui:arch-chips-open', 'true')
+            renderArchitecture(false)
           }
-        }))
+        })
+      ]))
+    } else {
+      const chipsList = el('div', { className: 'arch-chips-list' })
+      for (const [groupName, list] of sortedGroups) {
+        const chipList = el('div', { className: 'chip-list' })
+        for (const c of list) {
+          chipList.appendChild(el('button', {
+            className: `chip${c.id === card.id ? ' active' : ''}${c.archived ? ' archived' : ''}`,
+            type: 'button',
+            title: c.description || c.title,
+            textContent: `${c.title} v${c.version}`,
+            onClick: () => {
+              selectedArchId = c.id
+              selectedNodes.clear()
+              renderArchitecture(true)
+            }
+          }))
+        }
+        const localizedGroup = groupLabel(groupName)
+        chipsList.appendChild(el('div', { className: 'chip-group' }, [
+          el('span', { className: 'chip-group-label', title: localizedGroup, textContent: localizedGroup }),
+          chipList
+        ]))
       }
-      const localizedGroup = groupLabel(groupName)
-      chips.appendChild(el('div', { className: 'chip-group' }, [
-        el('span', { className: 'chip-group-label', title: localizedGroup, textContent: localizedGroup }),
-        chipList
+      chips.appendChild(el('div', { className: 'arch-chips-bar' }, [
+        chipsList,
+        canToggleChips
+          ? el('button', {
+              className: 'btn btn-sm btn-ghost',
+              type: 'button',
+              'aria-expanded': 'true',
+              textContent: `▾ ${t('archCatalogCollapse')}`,
+              onClick: () => {
+                archChipsOpen = false
+                localStorage.setItem('rsteam-ui:arch-chips-open', 'false')
+                renderArchitecture(false)
+              }
+            })
+          : null
       ]))
     }
 
     const edgeColor = getComputedStyle(document.documentElement).getPropertyValue('--edge').trim() || '#64748b'
+    const textColor = getComputedStyle(document.documentElement).getPropertyValue('--text').trim() || '#151b26'
     const surfaceColor = getComputedStyle(document.documentElement).getPropertyValue('--surface').trim() || '#ffffff'
-    const borderColor = getComputedStyle(document.documentElement).getPropertyValue('--border').trim() || '#dde2ec'
+    const borderStrongColor = getComputedStyle(document.documentElement).getPropertyValue('--border-strong').trim() || '#c8d0df'
 
     const defs = svgEl('defs')
     const marker = svgEl('marker', {
@@ -1051,6 +1170,7 @@
     const edgeLayer = svgEl('g', { class: 'edge-layer' })
     const labelLayer = svgEl('g', { class: 'label-layer' })
     const nodeLayer = svgEl('g', { class: 'node-layer' })
+    const placedLabels = []
 
     for (const edge of card.edges ?? []) {
       const from = byId.get(edge.from)
@@ -1075,15 +1195,16 @@
       if (edge.label) {
         const mid = pts[Math.floor(pts.length / 2)]
         const lw = estimateLabelWidth(edge.label)
-        const lh = 16
-        const placed = placeEdgeLabel(mid.x, mid.y, lw, lh, card.nodes ?? [])
+        const lh = 17
+        const placed = placeEdgeLabel(mid.x, mid.y, lw, lh, card.nodes ?? [], placedLabels)
+        placedLabels.push({ x: placed.x, y: placed.y, w: lw, h: lh })
         if (placed.leader) {
           edgeLayer.appendChild(svgEl('line', {
             x1: mid.x,
             y1: mid.y,
             x2: Math.round(placed.x + lw / 2),
             y2: Math.round(placed.y + lh / 2),
-            stroke: borderColor,
+            stroke: borderStrongColor,
             'stroke-width': 1,
             'stroke-dasharray': '2 2'
           }))
@@ -1095,15 +1216,15 @@
           height: lh,
           rx: 4,
           fill: surfaceColor,
-          stroke: borderColor,
+          stroke: borderStrongColor,
           'stroke-width': 1
         }))
         const lbl = svgEl('text', {
           x: Math.round(placed.x + lw / 2),
-          y: Math.round(placed.y + 11.5),
+          y: Math.round(placed.y + 12),
           'text-anchor': 'middle',
-          fill: edgeColor,
-          'font-size': 10,
+          fill: textColor,
+          'font-size': 10.5,
           'font-weight': 500
         })
         lbl.textContent = edge.label
@@ -1180,7 +1301,18 @@
     $('quoteBtn').textContent = `${t('copyQuote')} (${selectedNodes.size})`
     meta.textContent = `${card.title} v${card.version}${card.description ? ` — ${card.description}` : ''}`
 
+    const noteCount = (card.notes ?? []).length
+    const notesBtn = $('toggleArchNotesBtn')
+    notesBtn.setAttribute('aria-expanded', String(archNotesOpen))
+    notesBtn.textContent = archNotesOpen
+      ? `▾ ${t('archNotesHide')}`
+      : (noteCount > 0 ? `▸ ${t('archNotesCount', { count: noteCount })}` : `▸ ${t('archNotesToggle')}`)
+    $('archNotesDrawer').classList.toggle('hidden', !archNotesOpen)
+
     const nodeLabelById = new Map((card.nodes ?? []).map((n) => [n.id, n.label || n.id]))
+    if (noteCount === 0) {
+      notes.appendChild(el('div', { className: 'empty empty-compact', textContent: t('noArchNotes') }))
+    }
     for (const note of card.notes ?? []) {
       const targetLabels = (note.targets ?? []).map((id) => nodeLabelById.get(id) || id)
       notes.appendChild(el('div', {
@@ -1253,7 +1385,6 @@
     const dot = $('statusDot')
     dot.textContent = dot.classList.contains('offline') ? t('offline') : t('live')
 
-    $('worklogTitle').textContent = `${t('worklog')} (${state.itemsTotal ?? 0})`
     $('expTitle').textContent = `${t('experiments')} (${state.openRunsTotal ?? 0}/${state.runsTotal ?? 0})`
     $('litTitle').textContent = `${t('literature')} (${state.literature?.count ?? 0})`
     $('activityTitle').textContent = t('activity')
@@ -1273,6 +1404,12 @@
     const pItems = state.pendingHuman?.items?.length ?? 0
     const pRuns = state.pendingHuman?.runs?.length ?? 0
     const openItemsCount = (state.cards ?? []).filter((c) => c.status !== 'done' && c.status !== 'canceled').length
+    $('worklogTitle').textContent = `${t('worklog')} (${openItemsCount}/${state.itemsTotal ?? 0})`
+    $('zoomOutBtn').setAttribute('aria-label', t('zoomOut'))
+    $('zoomOutBtn').title = t('zoomOut')
+    $('zoomInBtn').setAttribute('aria-label', t('zoomIn'))
+    $('zoomInBtn').title = t('zoomIn')
+    $('canvasResizer').title = t('resizerTitle')
     const kpi = $('kpiStrip')
     kpi.innerHTML = ''
     kpi.appendChild(el('span', { className: 'kpi-pill' }, [el('strong', { textContent: String(openItemsCount) }), ` ${t('kpiItems')}`]))
@@ -1344,6 +1481,11 @@
   $('decisionModeSelect').addEventListener('change', (e) => postAction({ op: 'decision-mode', mode: e.target.value }))
   $('approvalModeSelect').addEventListener('change', (e) => postAction({ op: 'approval-mode', mode: e.target.value }))
   $('archAutoCheck').addEventListener('change', (e) => postAction({ op: 'arch-auto', enabled: e.target.checked }))
+  $('toggleArchNotesBtn').addEventListener('click', () => {
+    archNotesOpen = !archNotesOpen
+    localStorage.setItem('rsteam-ui:arch-notes-open', String(archNotesOpen))
+    renderArchitecture(false)
+  })
   $('arrangeBtn').addEventListener('click', () => { const c = currentCard(); if (c) postAction({ op: 'arch-arrange', id: c.id }) })
   $('archiveBtn').addEventListener('click', () => { const c = currentCard(); if (c) postAction({ op: 'arch-archive', id: c.id, archived: !c.archived }) })
   $('quoteBtn').addEventListener('click', () => {
@@ -1363,7 +1505,7 @@
     postAction({ op: 'arch-annotate', id: c.id, text, targets: [...selectedNodes] })
   })
   $('zoomInBtn').addEventListener('click', () => { view.scale = Math.min(3, view.scale * 1.2); applyCanvasTransform() })
-  $('zoomOutBtn').addEventListener('click', () => { view.scale = Math.max(0.2, view.scale / 1.2); applyCanvasTransform() })
+  $('zoomOutBtn').addEventListener('click', () => { view.scale = Math.max(0.15, view.scale / 1.2); applyCanvasTransform() })
   $('zoomResetBtn').addEventListener('click', resetCanvasZoom)
   $('fitBtn').addEventListener('click', fitCanvas)
   $('previewCloseBtn').addEventListener('click', () => $('previewModal').classList.add('hidden'))
@@ -1426,7 +1568,7 @@
   wrap.addEventListener('wheel', (e) => {
     e.preventDefault()
     const factor = e.deltaY < 0 ? 1.1 : 0.9
-    view.scale = Math.min(3, Math.max(0.2, view.scale * factor))
+    view.scale = Math.min(3, Math.max(0.15, view.scale * factor))
     applyCanvasTransform()
   }, { passive: false })
 

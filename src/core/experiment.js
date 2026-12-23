@@ -92,19 +92,22 @@ export function listRuns(root, now = Date.now()) {
       } else {
         approval = settings.approval === 'auto' ? 'auto' : 'pending'
       }
-      const text = (value, limit) => (typeof value === 'string' ? value.slice(0, limit) : '')
+      const text = (value, limit) => {
+        if (typeof value !== 'string') return ''
+        return value.length > limit ? `${value.slice(0, limit - 1)}…` : value
+      }
       runs.push({
         name,
         ...pipelineFields(parsed, settings, isOpenRunState(state) && !running ? root : undefined),
         architectureRefs: Array.isArray(parsed.architectureRefs) ? parsed.architectureRefs : [],
-        launchWarning: text(parsed.launchWarning, 300),
+        launchWarning: text(parsed.launchWarning, 2000),
         status,
         state,
-        reason: text(parsed.reason, 300),
-        question: text(parsed.question, 300),
-        hypothesis: text(parsed.hypothesis, 300),
-        decisionRule: text(parsed.decisionRule, 300),
-        evidence: text(parsed.evidence, 300),
+        reason: text(parsed.reason, 2000),
+        question: text(parsed.question, 2000),
+        hypothesis: text(parsed.hypothesis, 2000),
+        decisionRule: text(parsed.decisionRule, 2000),
+        evidence: text(parsed.evidence, 2000),
         seeds: typeof parsed.seeds === 'string' ? parsed.seeds : '',
         budget: typeof parsed.budget === 'string' ? parsed.budget : '',
         createdAt: Number.isNaN(createdMs) ? '' : new Date(createdMs).toISOString(),
