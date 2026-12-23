@@ -829,6 +829,19 @@
     return list.find((c) => c.id === selectedArchId) ?? list[0]
   }
 
+  const DEFAULT_CANVAS_H = 360
+  let canvasHeight = Number(localStorage.getItem('rsteam-ui:canvas-h')) || DEFAULT_CANVAS_H
+  canvasHeight = Math.min(720, Math.max(220, canvasHeight))
+  let resizerDrag = null
+
+  function applyCanvasHeight() {
+    const wrap = $('canvasWrap')
+    const sidebar = document.querySelector('.arch-sidebar')
+    if (wrap) wrap.style.height = `${canvasHeight}px`
+    if (sidebar && window.innerWidth > 980) sidebar.style.maxHeight = `${canvasHeight + 7}px`
+    else if (sidebar) sidebar.style.maxHeight = ''
+  }
+
   function fitCanvas() {
     const card = currentCard()
     if (!card) return
@@ -837,11 +850,27 @@
     const ch = Math.max(120, wrap.clientHeight)
     const w = card.canvas?.width || 520
     const h = card.canvas?.height || 300
-    const scale = Math.max(0.25, Math.min(1.35, Math.min((cw - 32) / w, (ch - 56) / h)))
+    const scale = Math.max(0.4, Math.min(1.25, Math.min((cw - 40) / w, (ch - 56) / h)))
     view = {
       scale,
       x: Math.round((cw - w * scale) / 2),
       y: Math.round((ch - h * scale) / 2 + 8)
+    }
+    applyCanvasTransform()
+  }
+
+  function resetCanvasZoom() {
+    const card = currentCard()
+    if (!card) return
+    const wrap = $('canvasWrap')
+    const cw = Math.max(120, wrap.clientWidth)
+    const ch = Math.max(120, wrap.clientHeight)
+    const w = card.canvas?.width || 520
+    const h = card.canvas?.height || 300
+    view = {
+      scale: 1,
+      x: Math.round((cw - w) / 2),
+      y: Math.round((ch - h) / 2 + 6)
     }
     applyCanvasTransform()
   }
@@ -896,13 +925,19 @@
     meta.textContent = ''
     notes.innerHTML = ''
 
+    const archPanel = $('archPanel')
+    const archEmpty = $('archEmpty')
     const visible = (state.architectures ?? []).filter((c) => showArchivedArch || !c.archived)
     if (visible.length === 0) {
+      archPanel.classList.add('is-empty')
+      archEmpty.classList.remove('hidden')
+      archEmpty.textContent = t('noArch')
       $('noteForm').classList.add('hidden')
       $('quoteBtn').classList.add('hidden')
-      meta.textContent = t('noArch')
       return
     }
+    archPanel.classList.remove('is-empty')
+    archEmpty.classList.add('hidden')
 
     const card = currentCard()
     const cardChanged = card.id !== lastRenderedArchId
@@ -1274,9 +1309,22 @@
   })
   $('zoomInBtn').addEventListener('click', () => { view.scale = Math.min(3, view.scale * 1.2); applyCanvasTransform() })
   $('zoomOutBtn').addEventListener('click', () => { view.scale = Math.max(0.2, view.scale / 1.2); applyCanvasTransform() })
+  $('zoomResetBtn').addEventListener('click', resetCanvasZoom)
   $('fitBtn').addEventListener('click', fitCanvas)
   $('previewCloseBtn').addEventListener('click', () => $('previewModal').classList.add('hidden'))
   $('previewOpenOsBtn').addEventListener('click', () => { if (previewFilePath) postAction({ op: 'open-file', path: previewFilePath }) })
+
+  const resizer = $('canvasResizer')
+  resizer.addEventListener('mousedown', (e) => {
+    e.preventDefault()
+    resizerDrag = { sy: e.clientY, startH: canvasHeight }
+  })
+  resizer.addEventListener('dblclick', () => {
+    canvasHeight = DEFAULT_CANVAS_H
+    localStorage.setItem('rsteam-ui:canvas-h', String(canvasHeight))
+    applyCanvasHeight()
+    fitCanvas()
+  })
 
   const wrap = $('canvasWrap')
   wrap.addEventListener('mousedown', (e) => {
@@ -1286,6 +1334,11 @@
     $('nodeTooltip').classList.add('hidden')
   })
   window.addEventListener('mousemove', (e) => {
+    if (resizerDrag) {
+      canvasHeight = Math.min(720, Math.max(220, resizerDrag.startH + (e.clientY - resizerDrag.sy)))
+      applyCanvasHeight()
+      return
+    }
     if (!dragging) return
     const dx = e.clientX - dragging.sx
     const dy = e.clientY - dragging.sy
@@ -1295,11 +1348,22 @@
     applyCanvasTransform()
   })
   window.addEventListener('mouseup', () => {
+    if (resizerDrag) {
+      resizerDrag = null
+      localStorage.setItem('rsteam-ui:canvas-h', String(canvasHeight))
+      fitCanvas()
+    }
     if (dragging && !dragMoved && selectedNodes.size > 0) {
       selectedNodes.clear()
       renderArchitecture(false)
     }
     dragging = null
+  })
+  let resizeTimer = null
+  window.addEventListener('resize', () => {
+    applyCanvasHeight()
+    clearTimeout(resizeTimer)
+    resizeTimer = setTimeout(() => fitCanvas(), 120)
   })
   wrap.addEventListener('dblclick', (e) => {
     if (!e.target.closest('.arch-node-card')) fitCanvas()
@@ -1313,6 +1377,7 @@
 
   applyTheme()
   applyPanelFolds()
+  applyCanvasHeight()
   fetchState(true)
   setInterval(() => fetchState(false), 5000)
 })()

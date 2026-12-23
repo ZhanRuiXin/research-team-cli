@@ -32,92 +32,32 @@
   </div>
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <main class="layout">
-    <section class="col col-left">
-      <article class="panel" id="worklogPanel" data-panel="worklog">
-        <header class="panel-head">
-          <button class="panel-toggle" type="button" data-toggle-panel="worklog" aria-expanded="true">
-            <span class="chevron" aria-hidden="true">▾</span>
-            <h2 id="worklogTitle"></h2>
-          </button>
-          <div class="panel-controls">
-            <label class="inline-label">
-              <span id="decisionModeLabel"></span>
-              <select id="decisionModeSelect" class="select">
-                <option value="human">人工决策</option>
-                <option value="advisor">智能决策</option>
-              </select>
-            </label>
-            <button id="toggleDoneItems" class="btn btn-sm btn-ghost" type="button"></button>
-          </div>
-        </header>
-        <div id="worklogBody" class="panel-body"></div>
-      </article>
-
-      <article class="panel" id="expPanel" data-panel="exp">
-        <header class="panel-head">
-          <button class="panel-toggle" type="button" data-toggle-panel="exp" aria-expanded="true">
-            <span class="chevron" aria-hidden="true">▾</span>
-            <h2 id="expTitle"></h2>
-          </button>
-          <div class="panel-controls">
-            <label class="inline-label">
-              <span id="approvalModeLabel"></span>
-              <select id="approvalModeSelect" class="select">
-                <option value="required">需要审批</option>
-                <option value="auto">自动审批</option>
-              </select>
-            </label>
-            <button id="toggleDoneRuns" class="btn btn-sm btn-ghost" type="button"></button>
-          </div>
-        </header>
-        <div id="pipelineSummary" class="pipeline-strip"></div>
-        <div id="expBody" class="panel-body"></div>
-      </article>
-
-      <article class="panel" id="litPanel" data-panel="lit">
-        <header class="panel-head">
-          <button class="panel-toggle" type="button" data-toggle-panel="lit" aria-expanded="true">
-            <span class="chevron" aria-hidden="true">▾</span>
-            <h2 id="litTitle"></h2>
-          </button>
-        </header>
-        <div id="litBody" class="panel-body"></div>
-      </article>
-
-      <article class="panel" id="activityPanel" data-panel="activity">
-        <header class="panel-head">
-          <button class="panel-toggle" type="button" data-toggle-panel="activity" aria-expanded="true">
-            <span class="chevron" aria-hidden="true">▾</span>
-            <h2 id="activityTitle"></h2>
-          </button>
-        </header>
-        <div id="activityBody" class="panel-body"></div>
-      </article>
-    </section>
-
-    <section class="col col-right">
-      <article class="panel arch-panel" id="archPanel" data-panel="arch">
-        <header class="panel-head">
-          <button class="panel-toggle" type="button" data-toggle-panel="arch" aria-expanded="true">
-            <span class="chevron" aria-hidden="true">▾</span>
-            <h2 id="archTitle"></h2>
-          </button>
-          <div class="panel-controls">
-            <label class="inline-label checkbox-label">
-              <input id="archAutoCheck" type="checkbox">
-              <span id="archAutoLabel"></span>
-            </label>
-            <button id="toggleArchivedArch" class="btn btn-sm btn-ghost" type="button"></button>
-          </div>
-        </header>
-        <div class="arch-content">
+  <main class="page">
+    <!-- Top Row: Full-Width Architecture Studio -->
+    <article class="panel arch-panel" id="archPanel" data-panel="arch">
+      <header class="panel-head">
+        <button class="panel-toggle" type="button" data-toggle-panel="arch" aria-expanded="true">
+          <span class="chevron" aria-hidden="true">▾</span>
+          <h2 id="archTitle"></h2>
+        </button>
+        <div class="panel-controls">
+          <label class="inline-label checkbox-label">
+            <input id="archAutoCheck" type="checkbox">
+            <span id="archAutoLabel"></span>
+          </label>
+          <button id="toggleArchivedArch" class="btn btn-sm btn-ghost" type="button"></button>
+        </div>
+      </header>
+      <div class="arch-content">
+        <div id="archEmpty" class="empty hidden"></div>
+        <div id="archActive">
           <div id="archChips" class="arch-chips"></div>
           <div id="archToolbar" class="arch-toolbar">
             <div class="toolbar-group">
               <button id="zoomOutBtn" class="btn btn-sm btn-ghost" type="button" aria-label="Zoom out">−</button>
               <span id="zoomLabel" class="zoom-label">100%</span>
               <button id="zoomInBtn" class="btn btn-sm btn-ghost" type="button" aria-label="Zoom in">+</button>
+              <button id="zoomResetBtn" class="btn btn-sm btn-ghost" type="button">100%</button>
               <button id="fitBtn" class="btn btn-sm btn-ghost" type="button">适应窗口</button>
             </div>
             <div class="toolbar-group">
@@ -126,19 +66,94 @@
               <button id="archiveBtn" class="btn btn-sm btn-ghost" type="button"></button>
             </div>
           </div>
-          <div class="canvas-wrap" id="canvasWrap">
-            <svg id="archSvg" class="arch-svg"></svg>
-            <div id="nodeTooltip" class="node-tooltip hidden"></div>
+          <div class="arch-stage">
+            <div class="arch-canvas-col">
+              <div class="canvas-wrap" id="canvasWrap">
+                <svg id="archSvg" class="arch-svg"></svg>
+                <div id="nodeTooltip" class="node-tooltip hidden"></div>
+              </div>
+              <div id="canvasResizer" class="canvas-resizer" title="拖动调整高度，双击恢复默认"></div>
+            </div>
+            <aside class="arch-sidebar">
+              <div id="archMeta" class="arch-meta"></div>
+              <div id="archNotes" class="arch-notes"></div>
+              <form id="noteForm" class="note-form hidden">
+                <input id="noteInput" class="input" type="text" maxlength="800">
+                <button id="noteSubmitBtn" class="btn btn-sm btn-primary" type="submit"></button>
+              </form>
+            </aside>
           </div>
-          <div id="archMeta" class="arch-meta"></div>
-          <div id="archNotes" class="arch-notes"></div>
-          <form id="noteForm" class="note-form hidden">
-            <input id="noteInput" class="input" type="text" maxlength="800">
-            <button id="noteSubmitBtn" class="btn btn-sm btn-primary" type="submit"></button>
-          </form>
         </div>
-      </article>
-    </section>
+      </div>
+    </article>
+
+    <!-- Bottom Row: Balanced 2-Column Workbench -->
+    <div class="workbench-grid">
+      <section class="col col-left">
+        <article class="panel" id="worklogPanel" data-panel="worklog">
+          <header class="panel-head">
+            <button class="panel-toggle" type="button" data-toggle-panel="worklog" aria-expanded="true">
+              <span class="chevron" aria-hidden="true">▾</span>
+              <h2 id="worklogTitle"></h2>
+            </button>
+            <div class="panel-controls">
+              <label class="inline-label">
+                <span id="decisionModeLabel"></span>
+                <select id="decisionModeSelect" class="select">
+                  <option value="human">人工决策</option>
+                  <option value="advisor">智能决策</option>
+                </select>
+              </label>
+              <button id="toggleDoneItems" class="btn btn-sm btn-ghost" type="button"></button>
+            </div>
+          </header>
+          <div id="worklogBody" class="panel-body panel-body-primary"></div>
+        </article>
+
+        <article class="panel" id="litPanel" data-panel="lit">
+          <header class="panel-head">
+            <button class="panel-toggle" type="button" data-toggle-panel="lit" aria-expanded="true">
+              <span class="chevron" aria-hidden="true">▾</span>
+              <h2 id="litTitle"></h2>
+            </button>
+          </header>
+          <div id="litBody" class="panel-body panel-body-secondary"></div>
+        </article>
+      </section>
+
+      <section class="col col-right">
+        <article class="panel" id="expPanel" data-panel="exp">
+          <header class="panel-head">
+            <button class="panel-toggle" type="button" data-toggle-panel="exp" aria-expanded="true">
+              <span class="chevron" aria-hidden="true">▾</span>
+              <h2 id="expTitle"></h2>
+            </button>
+            <div class="panel-controls">
+              <label class="inline-label">
+                <span id="approvalModeLabel"></span>
+                <select id="approvalModeSelect" class="select">
+                  <option value="required">需要审批</option>
+                  <option value="auto">自动审批</option>
+                </select>
+              </label>
+              <button id="toggleDoneRuns" class="btn btn-sm btn-ghost" type="button"></button>
+            </div>
+          </header>
+          <div id="pipelineSummary" class="pipeline-strip"></div>
+          <div id="expBody" class="panel-body panel-body-primary"></div>
+        </article>
+
+        <article class="panel" id="activityPanel" data-panel="activity">
+          <header class="panel-head">
+            <button class="panel-toggle" type="button" data-toggle-panel="activity" aria-expanded="true">
+              <span class="chevron" aria-hidden="true">▾</span>
+              <h2 id="activityTitle"></h2>
+            </button>
+          </header>
+          <div id="activityBody" class="panel-body panel-body-secondary"></div>
+        </article>
+      </section>
+    </div>
   </main>
 
   <div id="previewModal" class="modal hidden">
