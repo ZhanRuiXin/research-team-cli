@@ -50,7 +50,8 @@ function gitCommonRepoRoot(startDir) {
  * Priority:
  *   1. explicit `root` option (--root)
  *   2. `env.RSTEAM_ROOT`
- *   3. nearest ancestor directory containing `.research/`
+ *   3. nearest ancestor inside the enclosing git repository containing `.research/`
+ *      (a directory outside any git repo never inherits a stray ancestor `.research/`)
  *   4. git repo / worktree main repo (if it contains `.research/`, return it;
  *      otherwise return the git toplevel when not initializing a specific dir)
  *   5. resolved `cwd`
@@ -63,22 +64,35 @@ export function resolveProjectRoot({ root, cwd = process.cwd(), env = process.en
     return path.resolve(env.RSTEAM_ROOT.trim())
   }
   const start = path.resolve(cwd)
+  if (hasResearchDir(start)) return start
+
+  // Find the enclosing git boundary first. A `.research/` above that boundary
+  // belongs to an unrelated parent directory (for example a stray workspace
+  // left in the system temp folder) and must not capture `start`.
   let current = start
   let firstGitTop
   while (true) {
-    if (hasResearchDir(current)) return current
-    if (firstGitTop === undefined) {
-      const common = gitCommonRepoRoot(current)
-      if (common !== undefined) {
-        if (hasResearchDir(common)) return common
-        firstGitTop = current
-      }
+    if (gitCommonRepoRoot(current) !== undefined) {
+      firstGitTop = current
+      break
     }
     const parent = path.dirname(current)
     if (parent === current) break
     current = parent
   }
-  if (!forInit && firstGitTop !== undefined) return firstGitTop
+  if (firstGitTop === undefined) return start
+
+  // Prefer the nearest `.research/` inside this repository (including the
+  // worktree root itself) before falling back to the worktree's common root.
+  current = start
+  while (true) {
+    if (hasResearchDir(current)) return current
+    if (current === firstGitTop) break
+    current = path.dirname(current)
+  }
+  const common = gitCommonRepoRoot(firstGitTop)
+  if (common !== undefined && hasResearchDir(common)) return common
+  if (!forInit) return firstGitTop
   return start
 }
 

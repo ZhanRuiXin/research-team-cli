@@ -24,7 +24,7 @@ import {
 import { listRuns } from './experiment.js'
 import { literaturePayload } from './literature.js'
 import { deliveryNeedsNativeOpen } from './open.js'
-import { checkGitScope, docsNamingIssues } from './scope.js'
+import { checkGitAllowedScope, checkGitScope, docsNamingIssues } from './scope.js'
 
 const OPEN_ITEM_STATUSES = new Set(['todo', 'in_progress', 'in_review', 'blocked'])
 
@@ -446,7 +446,7 @@ export function buildNext(root, { role = '', resource = '' } = {}) {
  * Pure read-only verification packet combining scope check, docs naming check,
  * linked architecture card audits, deliverable existence, and checklist/evidence checks.
  */
-export async function buildVerify(root, { item: itemId, role, base, head, paths } = {}) {
+export async function buildVerify(root, { item: itemId, role, base, head, paths, allow } = {}) {
   const blockingIssues = []
   const warnings = []
   const item = itemId ? readItem(root, itemId) : undefined
@@ -460,9 +460,23 @@ export async function buildVerify(root, { item: itemId, role, base, head, paths 
 
   let scope = null
   let naming = []
-  if (effectiveRole && ((Array.isArray(paths) && paths.length > 0) || effectiveBase)) {
-    const result = await checkGitScope(root, { role: effectiveRole, paths, base: effectiveBase, head: effectiveHead })
-    if (result.error) {
+  const explicitAllow = Array.isArray(allow)
+  const hasChangedPaths = (Array.isArray(paths) && paths.length > 0) || Boolean(effectiveBase)
+  if ((explicitAllow || effectiveRole) && hasChangedPaths) {
+    let result
+    if (explicitAllow) {
+      result = await checkGitAllowedScope(root, { allow, paths, base: effectiveBase, head: effectiveHead })
+    } else if (effectiveRole === 'self') {
+      warnings.push(
+        'scope check skipped: single-researcher (owner=self) items need explicit --allow path prefixes to check write scope.'
+      )
+      result = null
+    } else {
+      result = await checkGitScope(root, { role: effectiveRole, paths, base: effectiveBase, head: effectiveHead })
+    }
+    if (result === null) {
+      // Already recorded the missing explicit allow-list above.
+    } else if (result.error) {
       warnings.push(`scope check skipped: ${result.error}`)
     } else {
       scope = result
@@ -470,7 +484,9 @@ export async function buildVerify(root, { item: itemId, role, base, head, paths 
       if (!result.ok) {
         blockingIssues.push({
           code: 'SCOPE_VIOLATION',
-          message: `Role "${effectiveRole}" changed ${result.violations.length} file(s) outside its write envelope`,
+          message: result.mode === 'lite'
+            ? `Changed ${result.violations.length} file(s) outside the explicit allowed path prefixes`
+            : `Role "${effectiveRole}" changed ${result.violations.length} file(s) outside its write envelope`,
           files: result.violations
         })
       }

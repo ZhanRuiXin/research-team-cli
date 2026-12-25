@@ -46,7 +46,8 @@ export const COMMAND_REGISTRY = {
       role: { type: 'string', description: 'Override role for write-envelope check' },
       base: { type: 'string', description: 'Git base ref for diff scope check' },
       head: { type: 'string', description: 'Git head ref (default HEAD)' },
-      paths: { type: 'array', items: { type: 'string' }, description: 'Explicit repo-relative changed paths' }
+      paths: { type: 'array', items: { type: 'string' }, description: 'Explicit repo-relative changed paths' },
+      allow: { type: 'array', items: { type: 'string' }, description: 'Single-researcher explicit allowed path prefixes (Research Mode)' }
     },
     example: 'rsteam verify --item exp-01 --base main --head HEAD'
   },
@@ -145,9 +146,19 @@ export const COMMAND_REGISTRY = {
     }
   },
   scope: {
-    summary: 'Check role write envelopes and docs/ naming conventions',
+    summary: 'Check role write envelopes or explicit --allow prefixes, plus docs/ naming warnings',
     actions: {
-      check: { tier: 'read', summary: 'Validate changed files or git diff against role write envelope', flags: { role: { type: 'string', required: true }, paths: { type: 'array' }, base: { type: 'string' }, head: { type: 'string' } } }
+      check: {
+        tier: 'read',
+        summary: 'Validate changed files or git diff against a role envelope, or against explicit --allow prefixes',
+        flags: {
+          role: { type: 'string', description: 'Team-mode role (required unless --allow is given)' },
+          allow: { type: 'array', description: 'Explicit project-relative path prefixes for single-researcher Research Mode' },
+          paths: { type: 'array' },
+          base: { type: 'string' },
+          head: { type: 'string' }
+        }
+      }
     }
   },
   lit: {
@@ -249,7 +260,7 @@ export function renderTopHelp() {
     '  design      Design records & docs/design/<id>.md',
     '  decision    Append-only decision log',
     '  evidence    Claim -> source -> locator evidence log',
-    '  scope       Role write-envelope & docs/ naming checks',
+    '  scope       Role write-envelope or --allow prefixes & docs/ naming checks',
     '  lit         Project reading list (.research/literature.json)',
     '  zotero      Zotero local API (reads & authorized writes)',
     '  migrate     Pre-0.4 markdown worklog migration',
@@ -286,8 +297,13 @@ export function renderResourceHelp(resource) {
   }
   const lines = [`rsteam ${resource} — ${entry.summary}`, '', 'Actions:']
   for (const [name, meta] of Object.entries(entry.actions)) {
-    if (meta.tier === 'destructive') continue
-    const tag = meta.tier === 'human' ? ' [human-only]' : meta.tier === 'read' ? ' [read]' : ''
+    const tag = meta.tier === 'human'
+      ? ' [human-only]'
+      : meta.tier === 'destructive'
+        ? ' [destructive]'
+        : meta.tier === 'read'
+          ? ' [read]'
+          : ''
     lines.push(`  ${name.padEnd(18)} ${meta.summary}${tag}`)
   }
   lines.push('', `Use \`rsteam ${resource} <action> --help\` or \`rsteam schema ${resource}.<action>\` for flags.`)

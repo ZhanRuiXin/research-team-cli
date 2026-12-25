@@ -366,9 +366,9 @@ function snapshotState(root, dir) {
   copyInto(path.join(root, '.research', 'decisions.jsonl'), path.join(dir, 'state', 'decisions.jsonl'))
 }
 
-function removeMigratedEvidence(root) {
+function migratedEvidenceState(root) {
   const file = path.join(root, '.research', 'evidence.jsonl')
-  if (!exists(file)) return 0
+  if (!exists(file)) return { present: false, kept: [], removed: 0 }
   const kept = []
   let removed = 0
   for (const line of readText(file).split(/\r?\n/)) {
@@ -383,8 +383,15 @@ function removeMigratedEvidence(root) {
     }
     kept.push(line)
   }
-  fs.writeFileSync(file, kept.length === 0 ? '' : `${kept.join('\n')}\n`, 'utf8')
-  return removed
+  return { present: true, kept, removed }
+}
+
+function removeMigratedEvidence(root) {
+  const state = migratedEvidenceState(root)
+  if (!state.present) return 0
+  const file = path.join(root, '.research', 'evidence.jsonl')
+  fs.writeFileSync(file, state.kept.length === 0 ? '' : `${state.kept.join('\n')}\n`, 'utf8')
+  return state.removed
 }
 
 export function applyMigration(root, input = {}) {
@@ -528,7 +535,8 @@ export function verifyMigration(root) {
 }
 
 export function rollbackMigration(root, input = {}) {
-  if (input.confirm !== true) {
+  const dryRun = input.dryRun === true
+  if (input.confirm !== true && !dryRun) {
     return { error: 'rollback needs confirm: true; it restores the JSON state captured before the migration' }
   }
   const legacyRoot = path.join(root, '.research', 'worklog', 'legacy')
@@ -545,12 +553,12 @@ export function rollbackMigration(root, input = {}) {
   const report = readJson(path.join(root, REPORT_FILE), null)
   const restored = []
   if (exists(path.join(stateDir, 'plan.json'))) {
-    copyInto(path.join(stateDir, 'plan.json'), path.join(root, '.research', 'worklog', 'plan.json'))
+    if (!dryRun) copyInto(path.join(stateDir, 'plan.json'), path.join(root, '.research', 'worklog', 'plan.json'))
     restored.push('plan.json')
   } else if (report?.imported?.plan === true) {
     const planFile = path.join(root, '.research', 'worklog', 'plan.json')
     if (exists(planFile)) {
-      fs.rmSync(planFile, { force: true })
+      if (!dryRun) fs.rmSync(planFile, { force: true })
       restored.push('removed plan.json')
     }
   }
@@ -558,25 +566,28 @@ export function rollbackMigration(root, input = {}) {
   for (const name of listNames(itemsDir, (entry) => entry.endsWith('.json'))) {
     const parsed = readJson(path.join(itemsDir, name), null)
     if (parsed === null || parsed.migratedFrom === undefined) continue
-    fs.rmSync(path.join(itemsDir, name), { force: true })
+    if (!dryRun) fs.rmSync(path.join(itemsDir, name), { force: true })
     restored.push(`removed items/${name}`)
   }
   for (const name of listNames(path.join(stateDir, 'items'), (entry) => entry.endsWith('.json'))) {
-    copyInto(path.join(stateDir, 'items', name), path.join(itemsDir, name))
+    if (!dryRun) copyInto(path.join(stateDir, 'items', name), path.join(itemsDir, name))
     restored.push(`items/${name}`)
   }
   for (const name of ['evidence.jsonl', 'decisions.jsonl']) {
     if (!exists(path.join(stateDir, name))) continue
-    copyInto(path.join(stateDir, name), path.join(root, '.research', name))
+    if (!dryRun) copyInto(path.join(stateDir, name), path.join(root, '.research', name))
     restored.push(name)
   }
   if (!exists(path.join(stateDir, 'evidence.jsonl'))) {
-    const removed = removeMigratedEvidence(root)
+    const removed = dryRun ? migratedEvidenceState(root).removed : removeMigratedEvidence(root)
     if (removed > 0) restored.push(`removed ${removed} migrated evidence line(s)`)
   }
   const schemaFile = path.join(root, SCHEMA_FILE)
-  if (exists(schemaFile)) fs.unlinkSync(schemaFile)
+  if (!dryRun && exists(schemaFile)) fs.unlinkSync(schemaFile)
   const reportFile = path.join(root, REPORT_FILE)
-  if (exists(reportFile)) fs.unlinkSync(reportFile)
+  if (!dryRun && exists(reportFile)) fs.unlinkSync(reportFile)
+  if (dryRun) {
+    return { dryRun: true, rolledBack: false, backup: `.research/worklog/legacy/${chosen}`, wouldRestore: restored }
+  }
   return { rolledBack: true, backup: `.research/worklog/legacy/${chosen}`, restored }
 }

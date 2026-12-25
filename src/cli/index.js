@@ -20,6 +20,7 @@ import {
   buildVerify,
   cancelRun,
   checkArchitectureCard,
+  checkGitAllowedScope,
   checkGitScope,
   checkStop,
   claimItem,
@@ -327,13 +328,24 @@ export async function runCli(argv, { env = process.env, stream = process.stdout,
     /* ---------------- verify ---------------- */
     if (cmd === 'verify') {
       const itemId = typeof flags.item === 'string' ? flags.item : sub
-      const paths = asArray(flags.paths ?? flags.path)
+      const paths =
+        flags.paths !== undefined || flags.path !== undefined
+          ? normalizeCsvOrArray(flags.paths ?? flags.path) ?? []
+          : asArray(body.paths)
+      let allow
+      if (flags.allow !== undefined || body.allow !== undefined) {
+        allow = normalizeCsvOrArray(flags.allow ?? body.allow)
+        if (allow === undefined) {
+          return respondCoreError('--allow needs one or more project-relative path prefixes.', 'VALIDATION_ERROR')
+        }
+      }
       const data = await buildVerify(root, {
         item: itemId,
         role: typeof flags.role === 'string' ? flags.role : '',
         base: typeof flags.base === 'string' ? flags.base : '',
         head: typeof flags.head === 'string' ? flags.head : '',
-        paths
+        paths,
+        allow
       })
       if (data.error) return respondCoreError(data.error)
       return respondOk(data, { textRenderer: renderVerifyText })
@@ -565,7 +577,10 @@ export async function runCli(argv, { env = process.env, stream = process.stdout,
         if (input.status === 'in_progress') {
           const prev = readItem(root, input.id)
           if (prev === undefined || prev.status !== 'in_progress') {
-            return respondCoreError('in_progress is entered only by `worklog claim` with the item owner.')
+            return respondCoreError(
+              'cannot enter in_progress through update; use `worklog claim` with the item owner.',
+              'INVALID_TRANSITION'
+            )
           }
         }
         const res = runMutation((isDry) => (isDry ? { dryRun: true, input } : upsertItem(root, input)))
@@ -889,19 +904,35 @@ export async function runCli(argv, { env = process.env, stream = process.stdout,
     if (cmd === 'scope') {
       if (sub !== 'check') return respondCoreError(`Unknown scope action "${sub}".`, 'UNKNOWN_COMMAND')
       const role = String(flags.role ?? body.role ?? '').trim()
-      const paths = asArray(flags.paths ?? flags.path ?? body.paths)
-      const out = await checkGitScope(root, {
-        role,
-        paths,
-        base: flags.base ?? body.base,
-        head: flags.head ?? body.head
-      })
+      const paths =
+        flags.paths !== undefined || flags.path !== undefined
+          ? normalizeCsvOrArray(flags.paths ?? flags.path) ?? []
+          : asArray(body.paths)
+      const hasAllow = flags.allow !== undefined || body.allow !== undefined
+      const rawAllow = flags.allow ?? body.allow
+      const allow = hasAllow ? normalizeCsvOrArray(rawAllow) : undefined
+      if (hasAllow && allow === undefined) {
+        return respondCoreError('--allow needs one or more project-relative path prefixes.', 'VALIDATION_ERROR')
+      }
+      if (hasAllow && role !== '') {
+        return respondCoreError('Pass either --role or --allow, not both.', 'VALIDATION_ERROR')
+      }
+      if (!hasAllow && role === '') {
+        return respondCoreError('Scope check needs --role <role> or --allow <prefix>[,<prefix>...].', 'VALIDATION_ERROR')
+      }
+      const base = flags.base ?? body.base
+      const head = flags.head ?? body.head
+      const out = hasAllow
+        ? await checkGitAllowedScope(root, { allow, paths, base, head })
+        : await checkGitScope(root, { role, paths, base, head })
       if (out.error) return respondCoreError(out.error)
       return respondOk(out, {
         textRenderer: (d) =>
           [
-            `Scope check for ${d.role}: ${d.ok ? 'PASS' : 'FAIL'}`,
-            ...(d.violations ?? []).map((f) => `  - outside envelope: ${f}`),
+            `Scope check for ${d.mode === 'lite' ? 'explicit allow-list' : d.role}: ${d.ok ? 'PASS' : 'FAIL'}`,
+            ...(d.violations ?? []).map((f) =>
+              d.mode === 'lite' ? `  - outside allowed prefixes: ${f}` : `  - outside envelope: ${f}`
+            ),
             ...(d.naming ?? []).map((w) => `  - naming warning: ${w}`)
           ].join('\n')
       })
@@ -1111,6 +1142,14 @@ export async function runCli(argv, { env = process.env, stream = process.stdout,
         return respondOk(out)
       }
       if (sub === 'rollback') {
+        if (dryRun) {
+          const preview = rollbackMigration(root, {
+            backup: flags.backup ?? body.backup,
+            dryRun: true
+          })
+          if (preview.error) return respondCoreError(preview.error)
+          return respondOk(preview)
+        }
         const confirm = flags.confirm === true || body.confirm === true
         if (!confirm) return respondCoreError('rollback needs confirm: true.', 'HUMAN_APPROVAL_REQUIRED')
         const out = withWorkspaceLock(root, () => rollbackMigration(root, { confirm: true, backup: flags.backup ?? body.backup }))

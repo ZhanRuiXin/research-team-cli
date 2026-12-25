@@ -54,7 +54,8 @@ export function classifyError(message, rawCode = '') {
     code === 'LOCK_BUSY' ||
     code === 'LIBRARY_CONFLICT' ||
     code === 'ROLE_RESTRICTED' ||
-    /version conflict|Policy revision changed|pinned at v|already running|already (completed|stopped|failed|canceled|rejected)|Unmet dependency|Resource occupied|Not next for|owned by|cannot move|still has \d+ open step|An estimate cannot authorize a stop|No verified elapsed hard limit|Scientific stop requires|Research-only blocked decisions|Restore architecture|Cannot prepare|Cannot reject|Recover project policy|not prepared|Run is not prepared|still referenced by active work|Cannot verify architecture|Link a successor|no work item|already exists/i.test(msg)
+    code === 'INVALID_TRANSITION' ||
+    /version conflict|Policy revision changed|pinned at v|already running|already (completed|stopped|failed|canceled|rejected)|Unmet dependency|Resource occupied|Not next for|owned by|cannot move|cannot enter in_progress|entered only by|still has \d+ open step|An estimate cannot authorize a stop|No verified elapsed hard limit|Scientific stop requires|Research-only blocked decisions|Restore architecture|Cannot prepare|Cannot reject|Recover project policy|not prepared|Run is not prepared|still referenced by active work|Cannot verify architecture|Link a successor|no work item|only running experiments can be checked|no migration backup/i.test(msg)
   ) {
     const inferredCode =
       code ||
@@ -83,7 +84,7 @@ export function classifyError(message, rawCode = '') {
     code === 'LITERATURE_INVALID' ||
     code === 'LIBRARY_INVALID' ||
     code === 'UNKNOWN_COMMAND' ||
-    /required|must match|must be|Unknown op|invalid |expected one of|Pass paths|needs |cannot be its own parent|cannot have a parent|is itself a step|is internal|not a valid|no design|no entry|no category|No architecture card|Unknown experiment|has no manifest/i.test(msg)
+    /required|must match|must be|Unknown op|invalid |expected one of|Pass paths|Pass either|needs |cannot be its own parent|cannot have a parent|is itself a step|is internal|not a valid|no design|no entry|no category|No architecture card|Unknown experiment|has no manifest|Provide stopKind/i.test(msg)
   ) {
     return {
       exitCode: EXIT_INPUT,
@@ -157,7 +158,8 @@ const REPEATABLE_FLAGS = new Set([
   'authors',
   'author',
   'targets',
-  'keys'
+  'keys',
+  'allow'
 ])
 
 const BOOLEAN_FLAGS = new Set([
@@ -176,6 +178,10 @@ const BOOLEAN_FLAGS = new Set([
   'config-ready',
   'launcher-ready',
   'review-ready',
+  'codeReady',
+  'configReady',
+  'launcherReady',
+  'reviewReady',
   'takeover',
   'yes'
 ])

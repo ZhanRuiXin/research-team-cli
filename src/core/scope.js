@@ -197,7 +197,36 @@ export function checkScope(role, files, envelopes = WRITE_ENVELOPES) {
   return { role, allowed, violations, ok: violations.length === 0, envelope }
 }
 
-export async function checkGitScope(root, { role, paths, base, head } = {}) {
+function normalizeAllowPrefixes(allow) {
+  const prefixes = []
+  for (const value of Array.isArray(allow) ? allow : []) {
+    const normalized = normalizeRepoPath(String(value ?? '').trim()).replace(/^\.\//, '').replace(/\/+$/, '')
+    if (normalized === '' || prefixes.includes(normalized)) continue
+    prefixes.push(normalized)
+  }
+  return prefixes
+}
+
+/**
+ * Single-researcher scope check (Research Mode semantics): every changed file
+ * outside internal state must sit under one explicit project-relative prefix.
+ */
+export function checkAllowedScope(files, allow = []) {
+  const prefixes = normalizeAllowPrefixes(allow)
+  const allowed = []
+  const violations = []
+  for (const file of Array.isArray(files) ? files : []) {
+    const normalized = normalizeRepoPath(file)
+    if (normalized === '') continue
+    if (isInternalStatePath(normalized)) continue
+    const inside = prefixes.some((prefix) => prefix === '.' || normalized === prefix || normalized.startsWith(`${prefix}/`))
+    if (inside) allowed.push(normalized)
+    else violations.push(normalized)
+  }
+  return { mode: 'lite', allow: prefixes, allowed, violations, ok: violations.length === 0 }
+}
+
+async function changedFiles(root, { paths, base, head } = {}) {
   let files
   if (Array.isArray(paths) && paths.length > 0) {
     files = paths
@@ -215,8 +244,10 @@ export async function checkGitScope(root, { role, paths, base, head } = {}) {
   } else {
     return { error: 'Pass paths, or base (with an optional head) to read a git diff.' }
   }
-  const scope = checkScope(role, files)
-  if (scope.error !== undefined) return { root, ...scope }
+  return { files }
+}
+
+function researchDesignIds(root) {
   const designIds = []
   try {
     const dir = path.join(root, '.research', 'designs')
@@ -224,5 +255,33 @@ export async function checkGitScope(root, { role, paths, base, head } = {}) {
       if (name.endsWith('.json')) designIds.push(name.slice(0, -5))
     }
   } catch {}
-  return { root, ...scope, files: files.map(normalizeRepoPath), naming: docsNamingIssues(files, designIds) }
+  return designIds
+}
+
+export async function checkGitScope(root, { role, paths, base, head } = {}) {
+  const changed = await changedFiles(root, { paths, base, head })
+  if (changed.error !== undefined) return { root, error: changed.error }
+  const scope = checkScope(role, changed.files)
+  if (scope.error !== undefined) return { root, ...scope }
+  return {
+    root,
+    ...scope,
+    files: changed.files.map(normalizeRepoPath),
+    naming: docsNamingIssues(changed.files, researchDesignIds(root))
+  }
+}
+
+export async function checkGitAllowedScope(root, { allow, paths, base, head } = {}) {
+  if (!Array.isArray(allow)) {
+    return { root, error: 'allow must be an array of project-relative path prefixes' }
+  }
+  const changed = await changedFiles(root, { paths, base, head })
+  if (changed.error !== undefined) return { root, error: changed.error }
+  const scope = checkAllowedScope(changed.files, allow)
+  return {
+    root,
+    ...scope,
+    files: changed.files.map(normalizeRepoPath),
+    naming: docsNamingIssues(changed.files, researchDesignIds(root))
+  }
 }
