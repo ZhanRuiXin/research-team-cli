@@ -4,6 +4,8 @@
 
 Universelle **Agent-native CLI** zur Verwaltung von Forschungsarbeitsbereichen. Sie verwendet dasselbe `.research/`- und `runs/`-Statusformat wie die Team- und Forschungsmodus-Arbeitsbereiche von `dsh-research-team-preset` und läuft mit **Codex**, **Claude Code**, **Antigravity (Standard- und Orchestrator-Modus)**, **Cursor**, **Gemini CLI** sowie externen **ACP-Multi-Agent-Schedulern**.
 
+**Version 0.1.0** · **Aktualisiert 2026-12-26**
+
 ## Hauptfunktionen
 
 - **Gemeinsamer Forschungszustand**: `.research/` und `runs/` sind mit den Protokollen von `dsh-research-team-preset` für Worklogs, `PROGRESS.md`, Entscheidungen, Evidenz, Designs, Architekturkarten (dagre-Layout), Experimentmanifeste, Pipeline-Richtlinien, Leselisten und Zotero-Logs kompatibel.
@@ -21,14 +23,23 @@ Universelle **Agent-native CLI** zur Verwaltung von Forschungsarbeitsbereichen. 
 - **Arbeitsbereichssperren und Wiederholungen**: `.research/.lock` und `--idempotency-key` decken geschützte Worklog-, Experiment-, Architektur-, Entscheidungs-, Evidenz-, Design- und Literaturänderungen ab. Sie decken `init`, `setup`, `approve`, `exp reject`, `config`, `migrate` oder Zotero-Schreibvorgänge (die in die Zotero-Bibliothek und ihren Schlüsselcache schreiben) **nicht** ab. Idempotenzschlüssel sind nicht an einen Befehl gebunden; verwenden Sie einen Schlüssel niemals für eine andere Operation wieder.
 - **Gültigkeitsbereich von Dry Runs**: `--dry-run` schreibt überall dort nichts, wo es implementiert ist (einschließlich `migrate apply` und `migrate rollback` sowie geschützter Arbeitsbereichsänderungen), umgeht aber keine menschlichen Gates oder Genehmigungsabfragen; `ui --dry-run` ist kein Dry Run, und Zotero-Lesevorgänge können weiterhin auf das Netzwerk zugreifen.
 - **Orchestrator- und ACP-bereit**: `rsteam resume`, `rsteam next`, `rsteam verify`, `rsteam state` sowie Umgebungsinjektion über `RSTEAM_ROOT` / `RSTEAM_ACTOR` / `RSTEAM_ROLE`. Die lokalen Dateien `.research/.lock`, `.research/.idempotency.json` und der `team/`-Cache sind interne Dateien.
+- **Leichte Host-Erinnerungen**: `rsteam reminder` liefert eine kurze, schreibgeschützte Projektstatus-Erinnerung mit SHA-256-Zustandsfingerabdruck; `--since` unterdrückt unveränderte Ausgaben für Wrapper und Prompt-Hooks. `rsteam hook claude`, `rsteam hook codex` und `rsteam hook agy` verbinden sie mit den SessionStart-/UserPromptSubmit-Hooks von Claude Code und Codex sowie den SessionStart-/PreInvocation-Hooks von Antigravity; Wrapper-Protokoll und Hook-Konfiguration stehen in [docs/adapters.md](adapters.md#7-reminder-injection-all-hosts).
 - **Plattformübergreifende Skills**: `rsteam setup` installiert ein markerbegrenztes `AGENTS.md`-Protokoll, sechs Standard-Skills unter `.agents/skills/` (`research-core`, `research-design`, `research-experiment`, `research-literature`, `research-review`, `research-write`) und einen optionalen `CLAUDE.md`-Verweis. Die Skills enthalten Beispiele zu Eigentümerschaft, Delegation, Bereich, Exit-Codes, Sicherheit und Befehlen für Team und Forschungsmodus.
-- **Eigenständiges lokales Dashboard (`rsteam ui`)**: Zero-Build-Web-UI auf `127.0.0.1` mit Worklog-Annahme/-Rückgabe, Experiment-Genehmigung/-Ablehnung/-Abbruch, interaktiver SVG-Architekturleinwand (Verschieben, Zoomen, Mehrfachauswahl, Zitatkopie, dauerhafte Notizen, Anordnen/Archivieren/Wiederherstellen), Leseliste, Aktivitätszeitachse, Vorschau von Ergebnissen, hellem/dunklem Design und ZH/EN-Umschaltung.
+- **Eigenständiges lokales Dashboard (`rsteam ui`)**: Zero-Build-Web-UI auf `127.0.0.1` mit Worklog-Annahme/-Rückgabe, Experiment-Genehmigung/-Ablehnung/-Abbruch, interaktiver SVG-Architekturleinwand (Verschieben, Zoomen, Mehrfachauswahl, Zitatkopie, dauerhafte Notizen, Anordnen/Archivieren/Wiederherstellen), Leseliste, Aktivitätszeitachse, Vorschau von Ergebnissen, hellem/dunklem Design und ZH/EN-Umschaltung. Der Server akzeptiert nur den beim Start ausgegebenen einmaligen Bootstrap-Link, hält die Sitzung in einem HttpOnly-Cookie, sendet Header gegen das Einbetten in Frames und lehnt API-Anfragen von anderen Ursprüngen ab.
 
 ## Voraussetzungen
 
 - Node.js `>= 22`
 
-## Installation (lokal)
+## Installation
+
+Installieren Sie die CLI aus npm (sowohl `rsteam` als auch `research-team` werden verfügbar):
+
+```bash
+npm install -g research-team-cli
+```
+
+Für einen lokalen Checkout verlinken Sie sie stattdessen lokal:
 
 ```bash
 cd /path/to/research-team-cli
@@ -44,6 +55,20 @@ rsteam schema
 ```
 
 Der Alias `research-team` wird ebenfalls installiert.
+
+### Globale Einrichtung (einmal pro Rechner)
+
+Statt in jedem Repository einen langen Prompt einzufügen, installieren Sie die globale Router-Regel, die sechs Skills und den Erinnerungs-Hook einmalig in der Benutzerkonfiguration des Hosts. Wählen Sie die verwendeten Hosts:
+
+```bash
+rsteam setup --global --host all
+# oder einen einzelnen Host: codex, claude, agy
+rsteam setup --global --host codex
+```
+
+Der Installer führt seine Einträge mit der vorhandenen Konfiguration zusammen, ohne andere Einstellungen oder Hooks zu ersetzen; ein erneuter Lauf ist sicher. Mit `--dry-run` sehen Sie eine Vorschau, mit `--no-hooks` überspringen Sie die Hook-Konfiguration. Laden oder starten Sie den Host danach neu und bestätigen Sie eine eventuelle Vertrauensabfrage für den Hook.
+
+In einem neuen Projekt sagen Sie dem Agenten einfach: „Starte mit rsteam einen Forschungs-Workflow: <dein Ziel>.“ In einem vorhandenen `.research/`-Arbeitsbereich öffnen Sie die Sitzung wie gewohnt: Der Hook spielt die kurze Statuserinnerung ein, und der globale Skill leitet den Agenten zum Arbeitsbereich. Unbeteiligte Projekte bleiben völlig still. Nach einem Upgrade aktualisieren Sie die mitgelieferten Skills mit demselben Befehl plus `--force`.
 
 ### Installierte Prompts und Skills aktualisieren
 
@@ -92,6 +117,8 @@ In Schritt 6 bedeutet Exit-Code `0` nur, dass die Verifikation gelaufen ist: Pr�
 | `resume` | Kompakte schreibgeschützte Kontextübersicht (`--compact`, `--since`, `--item`) |
 | `state` | Vollständiger Arbeitsbereichszustand entsprechend DSH `research_state` |
 | `next` | Scheduler-Dispatch-Ansicht (`--role`, `--resource`) |
+| `reminder` | Kurze schreibgeschützte Projekt-Erinnerung für die Host-Injektion (`--format text` oder `json`, `--since <fingerprint>`, `--max-chars <n>`) |
+| `hook` | Host-Lebenszyklusadapter für die Erinnerungsinjektion (`claude`/`codex`/`agy`; SessionStart/UserPromptSubmit für Claude und Codex, SessionStart/PreInvocation für Antigravity; `--force`, `--heartbeat <0-100>`) |
 | `verify` | Verifikationspaket (Bereich, Dokumentbenennung, Ergebnisse, Architekturprüfungen); `--item <id> [--allow <prefixes>] [--paths <files>]` |
 | `worklog` | `init`, `plan`, `list`, `get`, `update`, `claim`, `gate`, `note`, `progress`, `decision-mode`; `--owner` ist bei `claim` erforderlich |
 | `exp` | `policy`, `list`, `get`, `register`, `prepare`, `check-start`, `start`, `check-stop`, `finish`, `cancel`, `reject`; `cancel` hat die Aliase `withdraw`/`revoke` |
@@ -127,6 +154,7 @@ Die CLI versucht nicht zu erraten, welches Host-Preset läuft. Folgen Sie dem Mo
 - `RSTEAM_ROOT`: Projektstamm überschreiben (ideal für Git-Worktrees, die ein `.research/`-Journal teilen)
 - `RSTEAM_ACTOR`: Zeichnet auf, wer Änderungen in `history` und `PROGRESS.md` ausgeführt hat (z. B. `codex`, `claude`, `antigravity`)
 - `RSTEAM_ROLE`: Beschränkt, welche Rolle eine Agentensitzung beanspruchen darf; wirkt nur auf `worklog claim`
+- `RSTEAM_REMINDER_STATE_DIR`: überschreibt das sitzungsbezogene Cache-Verzeichnis von `rsteam hook claude`, `rsteam hook codex` und `rsteam hook agy` (Standard `~/.config/research-team-cli/reminders`); außerhalb des Projekt-Arbeitsbereichs halten.
 - `RSTEAM_ZOTERO_API_KEY` / `RSTEAM_ZOTERO_SERVER_ID` / `RSTEAM_ZOTERO_KEY_FILE`: delegierte Zotero-Authentifizierung
 - `RSTEAM_ZOTERO_URL`: lokale Zotero-API-URL überschreiben (Standard `http://127.0.0.1:23119/api`)
 - `RSTEAM_HUMAN_APPROVAL`: **nur für Test-Harness** (`1` umgeht in Vertragstests die Mensch-Gate-Prüfungen). Agenten dürfen sie niemals setzen; sie ist kein Nutzer-Genehmigungsmechanismus.

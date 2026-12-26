@@ -4,6 +4,8 @@
 
 أداة CLI **أصلية للوكلاء** وشاملة لإدارة مساحات العمل البحثية. تستخدم صيغة الحالة نفسها `.research/` و`runs/` المستخدمة في مساحات عمل الوضع الجماعي ووضع البحث في `dsh-research-team-preset`، وتعمل مع **Codex** و**Claude Code** و**Antigravity (وضعا Standard وOrchestrator)** و**Cursor** و**Gemini CLI** و**مجدولات ACP متعددة الوكلاء** الخارجية.
 
+**الإصدار 0.1.0** · **آخر تحديث 2026-12-26**
+
 ## الميزات الرئيسية
 
 - **حالة بحث مشتركة**: يتوافق `.research/` و`runs/` مع بروتوكولات `dsh-research-team-preset` لسجلات العمل و`PROGRESS.md` والقرارات والأدلة والتصاميم وبطاقات البنية المعمارية (تخطيط dagre) وبيانات التجارب وسياسات خطوط الأنابيب وقوائم القراءة وسجلات Zotero.
@@ -21,14 +23,23 @@
 - **أقفال مساحة العمل وإعادة المحاولات**: يغطي `.research/.lock` و`--idempotency-key` التغييرات المحمية لسجل العمل والتجارب والبنية والقرارات والأدلة والتصاميم والأدبيات. **لا** يغطيان `init` و`setup` و`approve` و`exp reject` و`config` و`migrate` ولا كتابات Zotero (التي تكتب في مكتبة Zotero وذاكرة مفاتيحها). مفاتيح الـ idempotency غير مرتبطة بأمر؛ لا تعد استخدام المفتاح نفسه لعملية مختلفة أبدًا.
 - **نطاق التشغيل التجريبي**: لا يكتب `--dry-run` أي شيء حيثما كان مطبقًا (بما في ذلك `migrate apply` و`migrate rollback` وتغييرات مساحة العمل المحمية)، لكنه لا يتجاوز بوابات الإنسان أو مطالبات الموافقة؛ و`ui --dry-run` ليس تشغيلًا تجريبيًا، وقد تصل قراءات Zotero إلى الشبكة.
 - **جاهز لـ Orchestrator وACP**: `rsteam resume` و`rsteam next` و`rsteam verify` و`rsteam state`، وحقن المتغيرات `RSTEAM_ROOT` / `RSTEAM_ACTOR` / `RSTEAM_ROLE`. الملفات المحلية `.research/.lock` و`.research/.idempotency.json` وذاكرة `team/` ملفات داخلية.
+- **تذكيرات خفيفة للمضيف**: تُرجع `rsteam reminder` تذكيرًا قصيرًا للقراءة فقط بحالة المشروع مع بصمة حالة SHA-256؛ ويكتم `--since` المخرجات التي لم تتغير للغلافات وخطافات المطالبات. ويربط `rsteam hook claude` و`rsteam hook codex` و`rsteam hook agy` ذلك بخطافات SessionStart/UserPromptSubmit في Claude Code وCodex وخطافات SessionStart/PreInvocation في Antigravity؛ بروتوكول الغلاف وإعداد الخطافات موضحان في [docs/adapters.md](adapters.md#7-reminder-injection-all-hosts).
 - **مهارات متعددة المنصات**: يثبّت `rsteam setup` بروتوكول `AGENTS.md` المحصور بعلامات، وست مهارات قياسية تحت `.agents/skills/` (`research-core` و`research-design` و`research-experiment` و`research-literature` و`research-review` و`research-write`)، ومؤشر `CLAUDE.md` اختياريًا. تتضمن المهارات أمثلة على الملكية والتفويض والنطاق ورموز الخروج والسلامة والأوامر للوضعين الجماعي والبحث.
-- **لوحة محلية مستقلة (`rsteam ui`)**: واجهة ويب على `127.0.0.1` بلا بناء، تدعم قبول سجل العمل/ردّه، والموافقة على التجارب/رفضها/إلغاءها، ولوحة بنية SVG تفاعلية (تحريك، تكبير، تحديد متعدد، نسخ اقتباس، ملاحظات دائمة، ترتيب/أرشفة/استعادة)، وقائمة القراءة، والخط الزمني للنشاط، ومعاينة المخرجات، والسمة الفاتحة/الداكنة، والتبديل بين ZH/EN.
+- **لوحة محلية مستقلة (`rsteam ui`)**: واجهة ويب على `127.0.0.1` بلا بناء، تدعم قبول سجل العمل/ردّه، والموافقة على التجارب/رفضها/إلغاءها، ولوحة بنية SVG تفاعلية (تحريك، تكبير، تحديد متعدد، نسخ اقتباس، ملاحظات دائمة، ترتيب/أرشفة/استعادة)، وقائمة القراءة، والخط الزمني للنشاط، ومعاينة المخرجات، والسمة الفاتحة/الداكنة، والتبديل بين ZH/EN. لا يقبل الخادم إلا رابط الإقلاع لمرة واحدة المطبوع عند البدء، ويحفظ الجلسة في ملف تعريف ارتباط HttpOnly، ويرسل ترويسات لمنع التأطير، ويرفض طلبات API من أصل آخر.
 
 ## المتطلبات
 
 - Node.js `>= 22`
 
-## التثبيت (محلي)
+## التثبيت
+
+ثبّت واجهة CLI من npm (يتوفر حينها الأمران `rsteam` و`research-team`):
+
+```bash
+npm install -g research-team-cli
+```
+
+للاستفادة من نسخة محلية من المستودع، اربطها محليًا بدلًا من ذلك:
 
 ```bash
 cd /path/to/research-team-cli
@@ -44,6 +55,20 @@ rsteam schema
 ```
 
 يُثبَّت أيضًا الاسم المستعار `research-team`.
+
+### الإعداد العام (مرة واحدة لكل جهاز)
+
+بدلًا من لصق مطالبة طويلة في كل مستودع، ثبّت مرة واحدة قاعدة التوجيه العامة والمهارات الست وhook التذكير في إعدادات المستخدم الخاصة بالمضيف. اختر المضيف أو المضيفات التي تستخدمها:
+
+```bash
+rsteam setup --global --host all
+# أو مضيف واحد فقط: codex أو claude أو agy
+rsteam setup --global --host codex
+```
+
+يدمج المثبّت إدخالاته في الإعدادات الحالية من دون استبدال الإعدادات أو الـ hooks الأخرى، وإعادة تشغيله آمنة. استخدم `--dry-run` للمعاينة أو `--no-hooks` لتخطي إعداد الـ hook. بعد التثبيت، أعد تحميل المضيف أو أعد تشغيله ووافق على أي مطالبة ثقة للـ hook تظهر.
+
+في مشروع جديد، اطلب من الوكيل فقط: «استخدم rsteam لبدء سير عمل بحثي: <هدفك>.» وفي مساحة عمل تحتوي أصلًا على `.research/`، افتح الجلسة كالمعتاد: يحقن الـ hook تذكير الحالة القصير، وتوجّه المهارة العامة الوكيل إلى مساحة العمل. تبقى المشاريع غير ذات الصلة صامتة تمامًا. بعد الترقية، أعد تشغيل الأمر نفسه مع `--force` لتحديث المهارات المضمّنة.
 
 ### تحديث المطالبات والمهارات المثبتة
 
@@ -92,6 +117,8 @@ rsteam ui --port 3847
 | `resume` | ملخص سياق مختصر للقراءة فقط (`--compact`، `--since`، `--item`) |
 | `state` | حالة مساحة العمل الكاملة المطابقة لـ DSH `research_state` |
 | `next` | عرض الإرسال للمجدول (`--role`، `--resource`) |
+| `reminder` | تذكير قصير بحالة المشروع للقراءة فقط لحقن المضيف (`--format text` أو `json`، `--since <fingerprint>`، `--max-chars <n>`) |
+| `hook` | محوّل دورة حياة المضيف لحقن التذكيرات (`claude`/`codex`/`agy`؛ SessionStart/UserPromptSubmit لـClaude وCodex، وSessionStart/PreInvocation لـAntigravity، `--force`، `--heartbeat <0-100>`) |
 | `verify` | حزمة التحقق (النطاق، تسمية الوثائق، المخرجات، فحوص البنية)؛ `--item <id> [--allow <prefixes>] [--paths <files>]` |
 | `worklog` | `init` و`plan` و`list` و`get` و`update` و`claim` و`gate` و`note` و`progress` و`decision-mode`؛ `--owner` مطلوب مع `claim` |
 | `exp` | `policy` و`list` و`get` و`register` و`prepare` و`check-start` و`start` و`check-stop` و`finish` و`cancel` و`reject`؛ لـ `cancel` الاسمان المستعاران `withdraw`/`revoke` |
@@ -127,6 +154,7 @@ rsteam ui --port 3847
 - `RSTEAM_ROOT`: تجاوز جذر المشروع (مفيد لأشجار git worktree التي تشارك سجل `.research/` واحدًا)
 - `RSTEAM_ACTOR`: تسجيل من نفّذ التغييرات في `history` و`PROGRESS.md` (مثل `codex` و`claude` و`antigravity`)
 - `RSTEAM_ROLE`: تقييد الدور الذي يمكن لجلسة الوكيل المطالبة به؛ يؤثر فقط في `worklog claim`
+- `RSTEAM_REMINDER_STATE_DIR`: تجاوز دليل ذاكرة التخزين المؤقت لكل جلسة الذي تستخدمه `rsteam hook claude` و`rsteam hook codex` و`rsteam hook agy` (الافتراضي `~/.config/research-team-cli/reminders`)؛ أبقِه خارج مساحة عمل المشروع.
 - `RSTEAM_ZOTERO_API_KEY` / `RSTEAM_ZOTERO_SERVER_ID` / `RSTEAM_ZOTERO_KEY_FILE`: مصادقة Zotero المفوّضة
 - `RSTEAM_ZOTERO_URL`: تجاوز عنوان API المحلي لـ Zotero (الافتراضي `http://127.0.0.1:23119/api`)
 - `RSTEAM_HUMAN_APPROVAL`: **لأداة الاختبار فقط** (`1` يتجاوز فحوص بوابة الإنسان في اختبارات العقد). يجب ألا يضبطه الوكلاء أبدًا؛ وليس آلية لموافقة المستخدم.

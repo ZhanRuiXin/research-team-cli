@@ -14,7 +14,7 @@ const AGENTS_BLOCK = `${BEGIN_MARKER}
 
 This repository uses \`.research/\` and \`runs/\` as the single authoritative state for research work (compatible with \`dsh-research-team-preset\` team and Research Mode profiles).
 
-- **Start / Resume**: Run \`rsteam resume --compact\` before substantive work (read-only, zero side effects). Inspect only the specific work item you need via \`rsteam worklog get --id <id>\`. Run \`rsteam next\` for ready items, runnable approved experiments, review queues, and pending human gates.
+- **Start / Resume**: Run \`rsteam resume --compact\` before substantive work (read-only, zero side effects). Re-read the short reminder at checkpoints with \`rsteam reminder --format text\` (or use \`--since <fingerprint>\`; unchanged state returns empty text). Inspect only the specific work item you need via \`rsteam worklog get --id <id>\`. Run \`rsteam next\` for ready items, runnable approved experiments, review queues, and pending human gates.
 - **Modes and ownership**: A team workspace uses one of the eight role owners (\`advisor, researcher, data, designer, builder, runner, reviewer, writer\`). A single-researcher / Research Mode workspace uses \`owner=self\` on every item and claims with \`owner=self\`; \`in_progress\` is entered only by \`rsteam worklog claim --id <id> --owner self\`, never by \`update\`. \`RSTEAM_ROLE\` restricts only \`worklog claim\`; it is not a sandbox.
 - **Change record**: Create/update items with \`rsteam worklog update\` (or \`--stdin\`), one unit of work per item with internal steps under a gated item. Record evidence, then submit with \`rsteam worklog gate --id <id> --evidence <path> --summary "..."\`. \`gate\` is not acceptance: only the human accepts gated items (\`rsteam approve item <id> --decision accept\` in an interactive terminal or \`rsteam ui\`) and only the human approves/rejects experiments or changes config. Never mark a gated item \`done\` yourself. Never set \`RSTEAM_HUMAN_APPROVAL\`; it is a test-only hook, not an agent tool.
 - **Decisions and blockers**: Ordinary research choices belong to the researcher: record them with \`rsteam decision append --decision "..." --reason "..."\`. Decision mode defaults to \`human\`; Research Mode keeps it fixed at \`human\`. When a user decision is required, mark the item \`blocked\` with a concrete \`reason\` and \`next\`. Team \`advisor\` mode blocks new \`blocked\` status; never switch a Research Mode project to advisor.
@@ -137,4 +137,226 @@ export function setupWorkspace(root, { target = 'all', globalSkills = false, glo
   }
 
   return { root, target, globalSkills, globalTarget, skillsDir: skillsBase, dryRun, updated, skipped }
+}
+
+const GLOBAL_BEGIN_MARKER = '<!-- rsteam:global:begin -->'
+const GLOBAL_END_MARKER = '<!-- rsteam:global:end -->'
+const AGY_HOOK_GROUP = 'rsteam-reminder'
+
+const GLOBAL_RULE_BLOCK = `${GLOBAL_BEGIN_MARKER}
+## rsteam research workflow (global router)
+
+When the user asks to start, resume, or continue a research workflow with \`rsteam\`, or this repository contains \`.research/\`, use the global \`research-core\` skill.
+
+- In an existing \`.research/\` workspace, start with \`rsteam resume --compact\` (read-only) and follow the workspace state and skills.
+- When the user explicitly asks to start a research workflow in a new project, run \`rsteam init --objective "<user objective>"\` once (ask for the objective if it is missing), then \`rsteam resume --compact\` and follow the skills.
+- For unrelated work, do not initialize a research workspace or invoke rsteam workflow commands just because this global rule exists.
+- Never perform human-only gates (\`approve\`, experiment approval, approval/decision-mode changes) and never set \`RSTEAM_HUMAN_APPROVAL\`.
+${GLOBAL_END_MARKER}`
+
+export const GLOBAL_SETUP_HOSTS = Object.freeze(['claude', 'codex', 'agy'])
+
+function setupPathLabels(homeDir) {
+  return (file) => {
+    const rel = path.relative(homeDir, file)
+    if (rel && !rel.startsWith('..') && !path.isAbsolute(rel)) return `~/${rel.split(path.sep).join('/')}`
+    return file
+  }
+}
+
+function globalHostPaths(host, { homeDir, env }) {
+  let base
+  if (host === 'claude') {
+    base = typeof env.CLAUDE_CONFIG_DIR === 'string' && env.CLAUDE_CONFIG_DIR.trim() !== ''
+      ? path.resolve(env.CLAUDE_CONFIG_DIR.trim())
+      : path.join(homeDir, '.claude')
+    return { skillsDir: path.join(base, 'skills'), ruleFile: path.join(base, 'CLAUDE.md'), hooksFile: path.join(base, 'settings.json') }
+  }
+  if (host === 'codex') {
+    base = typeof env.CODEX_HOME === 'string' && env.CODEX_HOME.trim() !== ''
+      ? path.resolve(env.CODEX_HOME.trim())
+      : path.join(homeDir, '.codex')
+    const override = path.join(base, 'AGENTS.override.md')
+    const overrideActive = fs.existsSync(override) && fs.statSync(override).isFile() && fs.statSync(override).size > 0
+    return { skillsDir: path.join(base, 'skills'), ruleFile: overrideActive ? override : path.join(base, 'AGENTS.md'), hooksFile: path.join(base, 'hooks.json') }
+  }
+  base = path.join(homeDir, '.gemini', 'config')
+  return { skillsDir: path.join(base, 'skills'), ruleFile: path.join(base, 'AGENTS.md'), hooksFile: path.join(base, 'hooks.json') }
+}
+
+function planMarkedBlockWrite(file, block, beginMarker, endMarker, label) {
+  const exists = fs.existsSync(file)
+  const current = exists ? fs.readFileSync(file, 'utf8') : ''
+  const start = current.indexOf(beginMarker)
+  const end = current.indexOf(endMarker)
+  if ((start !== -1 || end !== -1) && !(start !== -1 && end !== -1 && end >= start)) {
+    return { error: `${label} has an incomplete rsteam marker block; repair it before rerunning.` }
+  }
+  let next
+  if (start !== -1) {
+    next = `${current.slice(0, start)}${block}${current.slice(end + endMarker.length)}`
+  } else if (current.trim() === '') {
+    next = `${block}\n`
+  } else {
+    const sep = current.endsWith('\n\n') ? '' : current.endsWith('\n') ? '\n' : '\n\n'
+    next = `${current}${sep}${block}\n`
+  }
+  if (next === current) return { write: null, label }
+  return { write: { file, content: next, label }, label }
+}
+
+function planSkillWrites(skillsBase, relPrefix, { force }) {
+  const writes = []
+  const updated = []
+  const skipped = []
+  if (!fs.existsSync(SKILLS_SRC)) return { writes, updated, skipped }
+  const names = fs.readdirSync(SKILLS_SRC, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+    .sort()
+  for (const name of names) {
+    const srcFile = path.join(SKILLS_SRC, name, 'SKILL.md')
+    if (!fs.existsSync(srcFile)) continue
+    const dstFile = path.join(skillsBase, name, 'SKILL.md')
+    const label = `${relPrefix}/${name}/SKILL.md`
+    const srcContent = fs.readFileSync(srcFile, 'utf8')
+    if (fs.existsSync(dstFile)) {
+      const dstContent = fs.readFileSync(dstFile, 'utf8')
+      if (dstContent === srcContent || !force) {
+        skipped.push(label)
+        continue
+      }
+    }
+    writes.push({ file: dstFile, content: srcContent, label })
+    updated.push(label)
+  }
+  return { writes, updated, skipped }
+}
+
+function hasRsteamHook(value, host) {
+  if (Array.isArray(value)) return value.some((entry) => hasRsteamHook(entry, host))
+  if (value === null || typeof value !== 'object') return false
+  for (const [key, child] of Object.entries(value)) {
+    if (key === 'command' && typeof child === 'string') {
+      if (/\brsteam(?:\.cmd|\.exe|\.js)?\b/i.test(child) && new RegExp(`\\bhook\\s+${host}\\b`, 'i').test(child)) return true
+    }
+    if (hasRsteamHook(child, host)) return true
+  }
+  return false
+}
+
+function isPlainObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+function parseHookConfig(raw, label) {
+  if (raw.trim() === '') return { data: {} }
+  try {
+    const data = JSON.parse(raw)
+    if (!isPlainObject(data)) return { error: `${label} must contain a JSON object.` }
+    return { data }
+  } catch (error) {
+    return { error: `${label} is not valid JSON: ${error.message}` }
+  }
+}
+
+function planGroupedHooks(raw, host, label) {
+  const parsed = parseHookConfig(raw, label)
+  if (parsed.error) return parsed
+  const data = parsed.data
+  const before = JSON.stringify(data)
+  if (data.hooks === undefined) data.hooks = {}
+  if (!isPlainObject(data.hooks)) return { error: `${label}: "hooks" must be a JSON object.` }
+  for (const event of ['SessionStart', 'UserPromptSubmit']) {
+    if (data.hooks[event] === undefined) data.hooks[event] = []
+    if (!Array.isArray(data.hooks[event])) return { error: `${label}: hooks.${event} must be an array.` }
+    if (hasRsteamHook(data.hooks[event], host)) continue
+    data.hooks[event].push({ hooks: [{ type: 'command', command: `rsteam hook ${host}`, timeout: 15 }] })
+  }
+  const changed = JSON.stringify(data) !== before
+  return { changed, content: changed ? `${JSON.stringify(data, null, 2)}\n` : raw }
+}
+
+function planAgyHooks(raw, label) {
+  const parsed = parseHookConfig(raw, label)
+  if (parsed.error) return parsed
+  const data = parsed.data
+  if (Object.prototype.hasOwnProperty.call(data, AGY_HOOK_GROUP)) {
+    const desired = {
+      SessionStart: [{ type: 'command', command: 'rsteam hook agy', timeout: 15 }],
+      PreInvocation: [{ type: 'command', command: 'rsteam hook agy', timeout: 15 }]
+    }
+    if (JSON.stringify(data[AGY_HOOK_GROUP]) === JSON.stringify(desired)) return { changed: false, content: raw }
+    return { error: `${label}: existing "${AGY_HOOK_GROUP}" group differs; remove or rename it before rerunning.` }
+  }
+  if (hasRsteamHook(data, 'agy')) return { changed: false, content: raw }
+  data[AGY_HOOK_GROUP] = {
+    SessionStart: [{ type: 'command', command: 'rsteam hook agy', timeout: 15 }],
+    PreInvocation: [{ type: 'command', command: 'rsteam hook agy', timeout: 15 }]
+  }
+  return { changed: true, content: `${JSON.stringify(data, null, 2)}\n` }
+}
+
+export function setupGlobalHosts({ hosts = [], homeDir = os.homedir(), env = process.env, force = false, dryRun = false, includeHooks = true } = {}) {
+  const requested = [...new Set(Array.isArray(hosts) ? hosts : [])]
+  if (requested.length === 0 || requested.some((host) => !GLOBAL_SETUP_HOSTS.includes(host))) {
+    return { error: `Invalid global host; expected ${GLOBAL_SETUP_HOSTS.join(', ')}.` }
+  }
+  const home = path.resolve(homeDir)
+  const display = setupPathLabels(home)
+  const writes = []
+  const updated = []
+  const skipped = []
+  const results = []
+
+  for (const host of requested) {
+    const paths = globalHostPaths(host, { homeDir: home, env })
+    const skillPlan = planSkillWrites(paths.skillsDir, display(paths.skillsDir), { force })
+    writes.push(...skillPlan.writes)
+    updated.push(...skillPlan.updated)
+    skipped.push(...skillPlan.skipped)
+
+    const ruleLabel = display(paths.ruleFile)
+    const rulePlan = planMarkedBlockWrite(paths.ruleFile, GLOBAL_RULE_BLOCK, GLOBAL_BEGIN_MARKER, GLOBAL_END_MARKER, ruleLabel)
+    if (rulePlan.error) return { error: `${host}: ${rulePlan.error}` }
+    if (rulePlan.write) {
+      writes.push(rulePlan.write)
+      updated.push(ruleLabel)
+    } else {
+      skipped.push(ruleLabel)
+    }
+
+    const hookLabel = display(paths.hooksFile)
+    let hookPlan = { changed: false, content: '' }
+    if (includeHooks) {
+      const raw = fs.existsSync(paths.hooksFile) ? fs.readFileSync(paths.hooksFile, 'utf8') : ''
+      hookPlan = host === 'agy' ? planAgyHooks(raw, hookLabel) : planGroupedHooks(raw, host, hookLabel)
+      if (hookPlan.error) return { error: `${host}: ${hookPlan.error}` }
+      if (hookPlan.changed) {
+        writes.push({ file: paths.hooksFile, content: hookPlan.content, label: hookLabel })
+        updated.push(hookLabel)
+      } else {
+        skipped.push(hookLabel)
+      }
+    }
+    results.push({ host, skillsDir: paths.skillsDir, ruleFile: paths.ruleFile, hooksFile: paths.hooksFile, hooksConfigured: includeHooks })
+  }
+
+  if (!dryRun) {
+    for (const write of writes) {
+      fs.mkdirSync(path.dirname(write.file), { recursive: true })
+      fs.writeFileSync(write.file, write.content, 'utf8')
+    }
+  }
+
+  return {
+    root: home,
+    global: true,
+    hosts: requested,
+    dryRun,
+    hooksConfigured: includeHooks,
+    updated,
+    skipped,
+    targets: results
+  }
 }

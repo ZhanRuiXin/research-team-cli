@@ -4,6 +4,8 @@
 
 Universal **Agent-Native CLI** for managing research workspaces. It uses the same `.research/` and `runs/` state format as `dsh-research-team-preset` team and Research Mode workspaces and works across **Codex**, **Claude Code**, **Antigravity (Standard & Orchestrator mode)**, **Cursor**, **Gemini CLI**, and external **ACP multi-agent schedulers**.
 
+**Version 0.1.0** · **Updated 2026-12-26**
+
 ## Key Features
 
 - **Shared research state**: `.research/` and `runs/` are compatible with `dsh-research-team-preset` protocols for worklogs, `PROGRESS.md`, decisions, evidence, designs, architecture cards (dagre layout), experiment manifests, pipeline policy, reading lists, and Zotero logs.
@@ -21,14 +23,23 @@ Universal **Agent-Native CLI** for managing research workspaces. It uses the sam
 - **Workspace locks and retries**: `.research/.lock` and `--idempotency-key` cover guarded worklog, experiment, architecture, decision, evidence, design, and literature mutations. They do **not** cover `init`, `setup`, `approve`, `exp reject`, `config`, `migrate`, or Zotero writes (which write to the Zotero library and its key cache). Idempotency keys are not bound to a command; never reuse one key for a different operation.
 - **Dry runs are scoped**: `--dry-run` writes nothing where implemented (including `migrate apply` and `migrate rollback`, and guarded workspace mutations), but it does not bypass human gates or approval prompts, `ui --dry-run` is not a dry run, and Zotero reads may still access the network.
 - **Orchestrator & ACP Ready**: `rsteam resume`, `rsteam next`, `rsteam verify`, `rsteam state`, and `RSTEAM_ROOT` / `RSTEAM_ACTOR` / `RSTEAM_ROLE` environment injection. Local `.research/.lock`, `.research/.idempotency.json`, and `team/` cache are internal files.
+- **Lightweight host reminders**: `rsteam reminder` returns a short read-only project reminder with a SHA-256 state fingerprint and `--since` suppression for wrappers and prompt hooks. `rsteam hook claude`, `rsteam hook codex`, and `rsteam hook agy` connect it to Claude Code (SessionStart/UserPromptSubmit), Codex (SessionStart/UserPromptSubmit), and Antigravity (SessionStart/PreInvocation) hooks; see [docs/adapters.md](docs/adapters.md#7-reminder-injection-all-hosts) for the wrapper protocol and hook setup.
 - **Cross-Platform Skills**: `rsteam setup` installs a marker-bounded `AGENTS.md` protocol, six standard `.agents/skills/` (`research-core`, `research-design`, `research-experiment`, `research-literature`, `research-review`, `research-write`), and an optional `CLAUDE.md` pointer. The skills include team and Research Mode ownership, delegation, scope, exit-code, safety, and command examples.
-- **Standalone Local Dashboard (`rsteam ui`)**: zero-build `127.0.0.1` web UI with worklog accept/return, experiment approve/reject/cancel, interactive SVG architecture canvas (pan, zoom, multi-select, quote copy, persistent notes, arrange/archive/restore), reading list, activity timeline, deliverable preview, light/dark themes, and ZH/EN toggle.
+- **Standalone Local Dashboard (`rsteam ui`)**: zero-build `127.0.0.1` web UI with worklog accept/return, experiment approve/reject/cancel, interactive SVG architecture canvas (pan, zoom, multi-select, quote copy, persistent notes, arrange/archive/restore), reading list, activity timeline, deliverable preview, light/dark themes, and ZH/EN toggle. The server accepts only the one-time bootstrap link printed at startup, keeps the session in an HttpOnly cookie, sends anti-framing headers, and rejects cross-origin API requests.
 
 ## Requirements
 
 - Node.js `>= 22`
 
-## Install (Local)
+## Install
+
+Install the CLI from npm (both `rsteam` and `research-team` become available):
+
+```bash
+npm install -g research-team-cli
+```
+
+For a local checkout, link it instead:
 
 ```bash
 cd /path/to/research-team-cli
@@ -44,6 +55,20 @@ rsteam schema
 ```
 
 Alias `research-team` is also installed.
+
+### Global setup (once per machine)
+
+Instead of pasting a long prompt into every repository, install the global router rule, the six skills, and the reminder hook in the host's user-level configuration once. Choose the host(s) you use:
+
+```bash
+rsteam setup --global --host all
+# or a single host: codex, claude, agy
+rsteam setup --global --host codex
+```
+
+The installer merges its entries into existing configuration without replacing other settings or hooks; rerunning is safe. Use `--dry-run` to preview or `--no-hooks` to skip hook configuration. After installation, reload or restart the host and accept any hook-trust prompt it shows.
+
+In a new project, just tell the agent: "Use rsteam to start a research workflow: <your objective>." In an existing `.research/` workspace, open the session normally: the hook injects the short state reminder and the global skill routes the agent to the workspace. Unrelated projects stay silent. After an upgrade, rerun with `--force` to refresh bundled skills.
 
 ### Updating installed prompts and skills
 
@@ -92,6 +117,8 @@ In step 6, exit `0` only means verification ran: inspect `data.ok` (false means 
 | `resume` | Compact read-only context brief (`--compact`, `--since`, `--item`) |
 | `state` | Full workspace state matching DSH `research_state` |
 | `next` | Scheduler dispatch view (`--role`, `--resource`) |
+| `reminder` | Short read-only project reminder for host injection (`--format text` or `json`, `--since <fingerprint>`, `--max-chars <n>`) |
+| `hook` | Host lifecycle adapter for reminder injection (`claude`/`codex`/`agy`; SessionStart/UserPromptSubmit for Claude and Codex, SessionStart/PreInvocation for Antigravity; `--force`, `--heartbeat <0-100>`) |
 | `verify` | Verification packet (scope, docs naming, deliverables, architecture checks); `--item <id> [--allow <prefixes>] [--paths <files>]` |
 | `worklog` | `init`, `plan`, `list`, `get`, `update`, `claim`, `gate`, `note`, `progress`, `decision-mode`; `--owner` is required on `claim` |
 | `exp` | `policy`, `list`, `get`, `register`, `prepare`, `check-start`, `start`, `check-stop`, `finish`, `cancel`, `reject`; `cancel` has aliases `withdraw`/`revoke` |
@@ -127,6 +154,7 @@ The CLI does not try to infer which host preset is running. Follow the mode iden
 - `RSTEAM_ROOT`: override project root (ideal for git worktrees sharing one `.research/` ledger)
 - `RSTEAM_ACTOR`: record who performed mutations in `history` and `PROGRESS.md` (e.g. `codex`, `claude`, `antigravity`)
 - `RSTEAM_ROLE`: restrict which role an agent session may claim; it affects only `worklog claim`
+- `RSTEAM_REMINDER_STATE_DIR`: override the per-session cache directory used by `rsteam hook claude`, `rsteam hook codex`, and `rsteam hook agy` (default `~/.config/research-team-cli/reminders`); keep it outside the project workspace.
 - `RSTEAM_ZOTERO_API_KEY` / `RSTEAM_ZOTERO_SERVER_ID` / `RSTEAM_ZOTERO_KEY_FILE`: delegated Zotero auth
 - `RSTEAM_ZOTERO_URL`: override Zotero local API URL (default `http://127.0.0.1:23119/api`)
 - `RSTEAM_HUMAN_APPROVAL`: **test harness only** (`1` bypasses human-gate checks for contract tests). Agents must never set it; it is not a user-approval mechanism.

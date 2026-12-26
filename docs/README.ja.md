@@ -4,6 +4,8 @@
 
 研究ワークスペースを管理する汎用の **Agent ネイティブ CLI**。`dsh-research-team-preset` のチームモードおよびリサーチモードのワークスペースと同じ `.research/`・`runs/` 状態形式を使用し、**Codex**、**Claude Code**、**Antigravity（Standard および Orchestrator モード）**、**Cursor**、**Gemini CLI**、外部の **ACP マルチエージェントスケジューラ** で動作します。
 
+**バージョン 0.1.0** · **更新 2026-12-26**
+
 ## 主な機能
 
 - **共有研究状態**：`.research/` と `runs/` は `dsh-research-team-preset` のワークログ、`PROGRESS.md`、意思決定、エビデンス、設計、アーキテクチャカード（dagre レイアウト）、実験マニフェスト、パイプライン戦略、読書リスト、Zotero ログの各プロトコルと互換です。
@@ -21,14 +23,23 @@
 - **ワークスペースロックと再試行**：`.research/.lock` と `--idempotency-key` は、保護されたワークログ、実験、アーキテクチャ、意思決定、エビデンス、設計、文献の変更を対象にします。`init`、`setup`、`approve`、`exp reject`、`config`、`migrate`、Zotero への書き込み（Zotero ライブラリと鍵キャッシュに書き込む）は**対象外**です。冪等キーはコマンドに紐付きません。異なる操作で同じキーを再利用しないでください。
 - **ドライランの範囲**：`--dry-run` は実装されている箇所（`migrate apply`、`migrate rollback`、保護されたワークスペース変更を含む）では何も書き込みません。ただし人間専用ゲートや承認プロンプトは回避せず、`ui --dry-run` はドライランではなく、Zotero の読み取りはネットワークにアクセスする場合があります。
 - **Orchestrator および ACP 対応**：`rsteam resume`、`rsteam next`、`rsteam verify`、`rsteam state`、および `RSTEAM_ROOT` / `RSTEAM_ACTOR` / `RSTEAM_ROLE` による環境変数注入。ローカルの `.research/.lock`、`.research/.idempotency.json`、`team/` キャッシュは内部ファイルです。
+- **軽量なホスト向けリマインダー**：`rsteam reminder` は SHA-256 状態フィンガープリント付きの短い読み取り専用プロジェクトリマインダーを返し、`--since` で変化のない出力を抑制できるため、ラッパーやプロンプトフックから利用できます。`rsteam hook claude`、`rsteam hook codex`、`rsteam hook agy` は、それぞれ Claude Code（SessionStart/UserPromptSubmit）、Codex（SessionStart/UserPromptSubmit）、Antigravity（SessionStart/PreInvocation）のフックに接続します。ラッパー契約と各ホストのフック設定は [docs/adapters.md](adapters.md#7-reminder-injection-all-hosts) を参照してください。
 - **クロスプラットフォームスキル**：`rsteam setup` は、マーカーで囲まれた `AGENTS.md` プロトコル、標準の 6 つの `.agents/skills/`（`research-core`、`research-design`、`research-experiment`、`research-literature`、`research-review`、`research-write`）、任意の `CLAUDE.md` へのポインタをインストールします。スキルにはチームおよびリサーチモードの所有権、委任、スコープ、終了コード、安全性、コマンド例が含まれます。
-- **スタンドアロンのローカルダッシュボード（`rsteam ui`）**：ゼロビルドの `127.0.0.1` Web UI。ワークログの承認/差し戻し、実験の承認/却下/キャンセル、対話型 SVG アーキテクチャキャンバス（パン、ズーム、複数選択、引用コピー、永続ノート、自動整列/アーカイブ/復元）、読書リスト、アクティビティタイムライン、成果物プレビュー、ライト/ダークテーマ、中国語/英語の切替を備えます。
+- **スタンドアロンのローカルダッシュボード（`rsteam ui`）**：ゼロビルドの `127.0.0.1` Web UI。ワークログの承認/差し戻し、実験の承認/却下/キャンセル、対話型 SVG アーキテクチャキャンバス（パン、ズーム、複数選択、引用コピー、永続ノート、自動整列/アーカイブ/復元）、読書リスト、アクティビティタイムライン、成果物プレビュー、ライト/ダークテーマ、中国語/英語の切替を備えます。サーバーは起動時に表示される一度限りのブートストラップリンクだけを受け付け、セッションを HttpOnly Cookie に保持し、フレーム埋め込み防止ヘッダーを送信して、クロスオリジンの API リクエストを拒否します。
 
 ## 要件
 
 - Node.js `>= 22`
 
-## インストール（ローカル）
+## インストール
+
+npm から CLI をインストールします（`rsteam` と `research-team` の両方のコマンドが使えるようになります）：
+
+```bash
+npm install -g research-team-cli
+```
+
+ローカルのチェックアウトを使う場合は、代わりにローカルでリンクします：
 
 ```bash
 cd /path/to/research-team-cli
@@ -44,6 +55,20 @@ rsteam schema
 ```
 
 別名 `research-team` もインストールされます。
+
+### グローバルセットアップ（1 台につき 1 回）
+
+長いプロンプトをリポジトリごとに貼り付ける代わりに、グローバルなルータールール、6 つのスキル、リマインダー hook をホストのユーザー設定に一度だけインストールします。使うホストを選びます：
+
+```bash
+rsteam setup --global --host all
+# または単一ホスト：codex、claude、agy
+rsteam setup --global --host codex
+```
+
+インストーラーは既存の設定や他の hook を置き換えずに自分の項目だけをマージし、再実行しても安全です。`--dry-run` でプレビュー、`--no-hooks` で hook 設定を省略できます。インストール後はホストを再読み込みまたは再起動し、表示される hook の信頼確認を承認してください。
+
+新規プロジェクトでは、Agent に「rsteam で研究ワークフローを開始して：<目的>」と伝えるだけです。すでに `.research/` があるプロジェクトは通常どおりセッションを開くだけで、hook が短い状態リマインダーを注入し、グローバルスキルが Agent をワークスペースへ案内します。無関係なプロジェクトでは完全に沈黙します。アップグレード後は同じコマンドに `--force` を付けて再実行すると、同梱スキルを更新できます。
 
 ### インストール済みのプロンプトとスキルを更新する
 
@@ -92,6 +117,8 @@ rsteam ui --port 3847
 | `resume` | コンパクトな読み取り専用コンテキスト概要（`--compact`、`--since`、`--item`） |
 | `state` | DSH の `research_state` と一致する完全なワークスペース状態 |
 | `next` | スケジューラ向けディスパッチビュー（`--role`、`--resource`） |
+| `reminder` | ホスト注入向けの短い読み取り専用プロジェクトリマインダー（`--format text` または `json`、`--since <fingerprint>`、`--max-chars <n>`） |
+| `hook` | リマインダー注入用のホストライフサイクルアダプター（`claude`/`codex`/`agy`、Claude と Codex は SessionStart/UserPromptSubmit、Antigravity は SessionStart/PreInvocation、`--force`、`--heartbeat <0-100>`） |
 | `verify` | 検証パケット（スコープ、ドキュメント命名、成果物、アーキテクチャチェック）。`--item <id> [--allow <prefixes>] [--paths <files>]` |
 | `worklog` | `init`、`plan`、`list`、`get`、`update`、`claim`、`gate`、`note`、`progress`、`decision-mode`。`claim` では `--owner` が必須 |
 | `exp` | `policy`、`list`、`get`、`register`、`prepare`、`check-start`、`start`、`check-stop`、`finish`、`cancel`、`reject`。`cancel` の別名は `withdraw`/`revoke` |
@@ -127,6 +154,7 @@ CLI は実行中のホストプリセットを推測しようとしません。�
 - `RSTEAM_ROOT`：プロジェクトルートを上書き（同じ `.research/` 台帳を共有する git worktree に最適）
 - `RSTEAM_ACTOR`：`history` と `PROGRESS.md` に変更実行者を記録（例：`codex`、`claude`、`antigravity`）
 - `RSTEAM_ROLE`：エージェントセッションがクレームできるロールを制限。影響するのは `worklog claim` のみ
+- `RSTEAM_REMINDER_STATE_DIR`：`rsteam hook claude`、`rsteam hook codex`、`rsteam hook agy` が使うセッション別キャッシュディレクトリを上書き（既定 `~/.config/research-team-cli/reminders`）。プロジェクトワークスペースの外に保ってください。
 - `RSTEAM_ZOTERO_API_KEY` / `RSTEAM_ZOTERO_SERVER_ID` / `RSTEAM_ZOTERO_KEY_FILE`：委任された Zotero 認証
 - `RSTEAM_ZOTERO_URL`：Zotero ローカル API URL を上書き（既定 `http://127.0.0.1:23119/api`）
 - `RSTEAM_HUMAN_APPROVAL`：**テストハーネス専用**（`1` で契約テスト時に人間専用ゲートを迂回）。エージェントは決して設定してはならず、ユーザー承認の仕組みではありません。

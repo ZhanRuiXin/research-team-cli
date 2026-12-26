@@ -4,6 +4,8 @@
 
 CLI **agent-native** universal para gestionar espacios de trabajo de investigación. Utiliza el mismo formato de estado `.research/` y `runs/` que los espacios de trabajo en modo equipo y modo de investigación de `dsh-research-team-preset` y funciona en **Codex**, **Claude Code**, **Antigravity (modos Standard y Orchestrator)**, **Cursor**, **Gemini CLI** y **planificadores multiagente ACP** externos.
 
+**Versión 0.1.0** · **Actualizado 2026-12-26**
+
 ## Funciones clave
 
 - **Estado de investigación compartido**: `.research/` y `runs/` son compatibles con los protocolos de `dsh-research-team-preset` para worklogs, `PROGRESS.md`, decisiones, evidencia, diseños, tarjetas de arquitectura (diseño dagre), manifiestos de experimentos, políticas de pipeline, listas de lectura y registros de Zotero.
@@ -21,14 +23,23 @@ CLI **agent-native** universal para gestionar espacios de trabajo de investigaci
 - **Bloqueos del espacio de trabajo y reintentos**: `.research/.lock` y `--idempotency-key` cubren mutaciones protegidas de worklog, experimentos, arquitectura, decisiones, evidencia, diseño y literatura. **No** cubren `init`, `setup`, `approve`, `exp reject`, `config`, `migrate` ni escrituras de Zotero (que escriben en la biblioteca de Zotero y su caché de claves). Las claves de idempotencia no están vinculadas a un comando; nunca reutilices una clave para una operación distinta.
 - **Alcance de las ejecuciones en seco**: `--dry-run` no escribe nada donde está implementado (incluidos `migrate apply` y `migrate rollback`, y las mutaciones protegidas del espacio de trabajo), pero no omite puertas humanas ni solicitudes de aprobación; `ui --dry-run` no es una ejecución en seco y las lecturas de Zotero aún pueden acceder a la red.
 - **Listo para Orchestrator y ACP**: `rsteam resume`, `rsteam next`, `rsteam verify`, `rsteam state`, e inyección de entorno `RSTEAM_ROOT` / `RSTEAM_ACTOR` / `RSTEAM_ROLE`. Los archivos locales `.research/.lock`, `.research/.idempotency.json` y la caché `team/` son internos.
+- **Recordatorios ligeros para el anfitrión**: `rsteam reminder` devuelve un breve recordatorio de solo lectura del estado del proyecto con una huella de estado SHA-256; `--since` suprime la salida sin cambios para envoltorios y hooks de prompt. `rsteam hook claude`, `rsteam hook codex` y `rsteam hook agy` lo conectan a los hooks SessionStart/UserPromptSubmit de Claude Code y Codex, y a los hooks SessionStart/PreInvocation de Antigravity; el protocolo de envoltura y la configuración de los hooks están en [docs/adapters.md](adapters.md#7-reminder-injection-all-hosts).
 - **Habilidades multiplataforma**: `rsteam setup` instala un protocolo `AGENTS.md` delimitado por marcadores, seis habilidades estándar en `.agents/skills/` (`research-core`, `research-design`, `research-experiment`, `research-literature`, `research-review`, `research-write`) y un puntero opcional `CLAUDE.md`. Las habilidades incluyen ejemplos de propiedad, delegación, alcance, códigos de salida, seguridad y comandos para equipo y modo de investigación.
-- **Panel local independiente (`rsteam ui`)**: interfaz web `127.0.0.1` sin compilación con aceptación/devolución de worklog, aprobación/rechazo/cancelación de experimentos, lienzo de arquitectura SVG interactivo (desplazar, zoom, selección múltiple, copia de citas, notas persistentes, organizar/archivar/restaurar), lista de lectura, línea de tiempo de actividad, vista previa de entregables, temas claro/oscuro y cambio ZH/EN.
+- **Panel local independiente (`rsteam ui`)**: interfaz web `127.0.0.1` sin compilación con aceptación/devolución de worklog, aprobación/rechazo/cancelación de experimentos, lienzo de arquitectura SVG interactivo (desplazar, zoom, selección múltiple, copia de citas, notas persistentes, organizar/archivar/restaurar), lista de lectura, línea de tiempo de actividad, vista previa de entregables, temas claro/oscuro y cambio ZH/EN. El servidor solo acepta el enlace de inicio de un solo uso impreso al arrancar, mantiene la sesión en una cookie HttpOnly, envía cabeceras anti-iframe y rechaza las peticiones API de otro origen.
 
 ## Requisitos
 
 - Node.js `>= 22`
 
-## Instalación (local)
+## Instalación
+
+Instale la CLI desde npm (tanto `rsteam` como `research-team` quedan disponibles):
+
+```bash
+npm install -g research-team-cli
+```
+
+Para un checkout local, enlácelo en su lugar:
 
 ```bash
 cd /path/to/research-team-cli
@@ -44,6 +55,20 @@ rsteam schema
 ```
 
 También se instala el alias `research-team`.
+
+### Configuración global (una vez por máquina)
+
+En lugar de pegar una indicación larga en cada repositorio, instala una vez la regla de enrutamiento global, las seis habilidades y el hook de recordatorio en la configuración de usuario del anfitrión. Elige el anfitrión o los anfitriones que uses:
+
+```bash
+rsteam setup --global --host all
+# o un solo anfitrión: codex, claude, agy
+rsteam setup --global --host codex
+```
+
+El instalador fusiona sus entradas con la configuración existente sin reemplazar otros ajustes ni hooks; volver a ejecutarlo es seguro. Usa `--dry-run` para previsualizar o `--no-hooks` para omitir la configuración de hooks. Después de instalar, recarga o reinicia el anfitrión y acepta cualquier solicitud de confianza del hook que muestre.
+
+En un proyecto nuevo, solo dile al agente: «Usa rsteam para iniciar un flujo de investigación: <tu objetivo>.» En un espacio de trabajo que ya tiene `.research/`, abre la sesión de forma normal: el hook inyecta el breve recordatorio de estado y la habilidad global guía al agente hacia el espacio de trabajo. Los proyectos no relacionados permanecen en silencio. Tras una actualización, vuelve a ejecutar el mismo comando con `--force` para refrescar las habilidades incluidas.
 
 ### Actualizar indicaciones y habilidades instaladas
 
@@ -92,6 +117,8 @@ En el paso 6, el código de salida `0` solo significa que la verificación se ej
 | `resume` | Resumen de contexto compacto de solo lectura (`--compact`, `--since`, `--item`) |
 | `state` | Estado completo del espacio de trabajo equivalente a DSH `research_state` |
 | `next` | Vista de despacho del planificador (`--role`, `--resource`) |
+| `reminder` | Breve recordatorio de proyecto de solo lectura para la inyección del anfitrión (`--format text` o `json`, `--since <fingerprint>`, `--max-chars <n>`) |
+| `hook` | Adaptador del ciclo de vida del anfitrión para la inyección de recordatorios (`claude`/`codex`/`agy`; SessionStart/UserPromptSubmit para Claude y Codex, SessionStart/PreInvocation para Antigravity; `--force`, `--heartbeat <0-100>`) |
 | `verify` | Paquete de verificación (alcance, nomenclatura de documentos, entregables, comprobaciones de arquitectura); `--item <id> [--allow <prefixes>] [--paths <files>]` |
 | `worklog` | `init`, `plan`, `list`, `get`, `update`, `claim`, `gate`, `note`, `progress`, `decision-mode`; `--owner` es obligatorio en `claim` |
 | `exp` | `policy`, `list`, `get`, `register`, `prepare`, `check-start`, `start`, `check-stop`, `finish`, `cancel`, `reject`; `cancel` tiene los alias `withdraw`/`revoke` |
@@ -127,6 +154,7 @@ La CLI no intenta inferir qué preset del anfitrión está en ejecución. Sigue 
 - `RSTEAM_ROOT`: sobrescribir la raíz del proyecto (ideal para worktrees de git que comparten un mismo libro `.research/`)
 - `RSTEAM_ACTOR`: registrar quién realizó las mutaciones en `history` y `PROGRESS.md` (p. ej. `codex`, `claude`, `antigravity`)
 - `RSTEAM_ROLE`: restringir qué rol puede reclamar una sesión de agente; solo afecta a `worklog claim`
+- `RSTEAM_REMINDER_STATE_DIR`: sobrescribir el directorio de caché por sesión usado por `rsteam hook claude`, `rsteam hook codex` y `rsteam hook agy` (predeterminado `~/.config/research-team-cli/reminders`); mantenlo fuera del espacio de trabajo del proyecto.
 - `RSTEAM_ZOTERO_API_KEY` / `RSTEAM_ZOTERO_SERVER_ID` / `RSTEAM_ZOTERO_KEY_FILE`: autenticación delegada de Zotero
 - `RSTEAM_ZOTERO_URL`: sobrescribir la URL local de la API de Zotero (predeterminada `http://127.0.0.1:23119/api`)
 - `RSTEAM_HUMAN_APPROVAL`: **solo para el arnés de pruebas** (`1` omite las comprobaciones de puerta humana en las pruebas de contrato). Los agentes nunca deben establecerla; no es un mecanismo de aprobación del usuario.

@@ -38,6 +38,47 @@ export const COMMAND_REGISTRY = {
     },
     example: 'rsteam next --resource gpu:0'
   },
+  reminder: {
+    tier: 'read',
+    summary: 'Short read-only project reminder for host injection (objective, open work, human gates, next actions, state fingerprint)',
+    flags: {
+      since: { type: 'string', description: 'Previous fingerprint; when it matches, data.text is empty and unchanged=true' },
+      'max-chars': { type: 'integer', description: 'Maximum reminder text length (200-8000, default 1600)' }
+    },
+    example: 'rsteam reminder --format text'
+  },
+  hook: {
+    summary: 'Host lifecycle adapter for reminder injection (reads one hook event JSON on stdin; only a per-session cache outside the workspace is written)',
+    actions: {
+      claude: {
+        tier: 'read',
+        summary: 'Claude Code SessionStart/UserPromptSubmit hook: emit additionalContext on state change or heartbeat',
+        flags: {
+          force: { type: 'boolean', description: 'Inject even when the cached fingerprint is unchanged' },
+          heartbeat: { type: 'integer', description: 'Inject at least every N UserPromptSubmit events when state is unchanged (0 disables; default 6)' },
+          'max-chars': { type: 'integer', description: 'Maximum reminder text length (200-8000, default 1600)' }
+        }
+      },
+      codex: {
+        tier: 'read',
+        summary: 'Codex SessionStart/UserPromptSubmit hook: emit additionalContext on state change or heartbeat',
+        flags: {
+          force: { type: 'boolean', description: 'Inject even when the cached fingerprint is unchanged' },
+          heartbeat: { type: 'integer', description: 'Inject at least every N UserPromptSubmit events when state is unchanged (0 disables; default 6)' },
+          'max-chars': { type: 'integer', description: 'Maximum reminder text length (200-8000, default 1600)' }
+        }
+      },
+      agy: {
+        tier: 'read',
+        summary: 'Antigravity SessionStart/PreInvocation hook: emit injectSteps on state change or heartbeat',
+        flags: {
+          force: { type: 'boolean', description: 'Inject even when the cached fingerprint is unchanged' },
+          heartbeat: { type: 'integer', description: 'Inject at least every N PreInvocation events when state is unchanged (0 disables; default 0)' },
+          'max-chars': { type: 'integer', description: 'Maximum reminder text length (200-8000, default 1600)' }
+        }
+      }
+    }
+  },
   verify: {
     tier: 'read',
     summary: 'Verification packet (scope check, docs naming, deliverable existence, linked arch audits)',
@@ -53,15 +94,17 @@ export const COMMAND_REGISTRY = {
   },
   setup: {
     tier: 'write',
-    summary: 'Install universal AGENTS.md marker block, .agents/skills/, and optional CLAUDE.md pointer',
+    summary: 'Install project rules/skills, or with --global --host <host> install user-level skills, a global router rule, and reminder hooks for a host',
     flags: {
       target: { type: 'string', enum: ['all', 'agents', 'claude', 'skills'], description: 'Target rule files or skills only (default all)' },
       global: { type: 'boolean', description: 'Install skills into a global directory instead of the project' },
       'global-target': { type: 'string', enum: ['agy', 'codex', 'claude', 'shared'], description: 'Global skills target when --global is set (default shared ~/.agents/skills)' },
       'skills-dir': { type: 'string', description: 'Explicit directory to install skills into (overrides --global and project default)' },
+      host: { type: 'string', enum: ['claude', 'codex', 'agy', 'all'], description: 'With --global: configure this host at user scope (skills, global rule, merged reminder hook)' },
+      hooks: { type: 'boolean', description: 'With --global --host: false (--no-hooks) skips host hook configuration' },
       force: { type: 'boolean', description: 'Overwrite existing skill files' }
     },
-    example: 'rsteam setup --target skills --global --global-target agy'
+    example: 'rsteam setup --global --host codex'
   },
   ui: {
     tier: 'read',
@@ -246,10 +289,12 @@ export function renderTopHelp() {
     'Core workflow:',
     '  init        Bootstrap .research/ and git repository',
     '  resume      Single-call read-only context brief',
+    '  reminder    Short read-only reminder for host injection',
+  '  hook        Host lifecycle adapters for reminder injection (claude, codex, agy)',
     '  state       Full workspace state (DSH compatible)',
     '  next        ACP / Orchestrator dispatch view',
     '  verify      Verification packet (scope, naming, deliverables, arch)',
-    '  setup       Install AGENTS.md block and .agents/skills/',
+  '  setup       Install project rules/skills or global host setup',
     '  ui          Launch local web dashboard (127.0.0.1)',
     '  schema      Versioned JSON schema introspection',
     '',

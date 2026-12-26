@@ -4,6 +4,8 @@
 
 CLI **agent-native** universel pour gérer les espaces de travail de recherche. Il utilise le même format d’état `.research/` et `runs/` que les espaces de travail en mode équipe et en mode recherche de `dsh-research-team-preset` et fonctionne avec **Codex**, **Claude Code**, **Antigravity (modes Standard et Orchestrator)**, **Cursor**, **Gemini CLI** ainsi que des **planificateurs multi-agents ACP** externes.
 
+**Version 0.1.0** · **Mise à jour 2026-12-26**
+
 ## Fonctionnalités clés
 
 - **État de recherche partagé** : `.research/` et `runs/` sont compatibles avec les protocoles de `dsh-research-team-preset` pour les journaux de travail, `PROGRESS.md`, les décisions, les preuves, les conceptions, les cartes d’architecture (disposition dagre), les manifestes d’expérience, les politiques de pipeline, les listes de lecture et les journaux Zotero.
@@ -21,14 +23,23 @@ CLI **agent-native** universel pour gérer les espaces de travail de recherche. 
 - **Verrous d’espace de travail et nouvelles tentatives** : `.research/.lock` et `--idempotency-key` couvrent les mutations protégées du journal de travail, des expériences, de l’architecture, des décisions, des preuves, des conceptions et de la littérature. Ils **ne couvrent pas** `init`, `setup`, `approve`, `exp reject`, `config`, `migrate` ni les écritures Zotero (qui écrivent dans la bibliothèque Zotero et son cache de clés). Les clés d’idempotence ne sont pas liées à une commande ; ne réutilisez jamais une clé pour une autre opération.
 - **Portée limitée des exécutions à blanc** : `--dry-run` n’écrit rien là où il est implémenté (y compris `migrate apply` et `migrate rollback`, et les mutations protégées de l’espace de travail), mais il ne contourne pas les portes humaines ni les invites d’approbation ; `ui --dry-run` n’est pas une exécution à blanc, et les lectures Zotero peuvent toujours accéder au réseau.
 - **Prêt pour Orchestrator et ACP** : `rsteam resume`, `rsteam next`, `rsteam verify`, `rsteam state`, et l’injection d’environnement `RSTEAM_ROOT` / `RSTEAM_ACTOR` / `RSTEAM_ROLE`. Les fichiers locaux `.research/.lock`, `.research/.idempotency.json` et le cache `team/` sont internes.
+- **Rappels d’hôte légers** : `rsteam reminder` renvoie un court rappel en lecture seule de l’état du projet avec une empreinte d’état SHA-256 ; `--since` masque les sorties inchangées pour les wrappers et les hooks de prompt. `rsteam hook claude`, `rsteam hook codex` et `rsteam hook agy` le branchent sur les hooks SessionStart/UserPromptSubmit de Claude Code et de Codex ainsi que sur les hooks SessionStart/PreInvocation d’Antigravity ; le protocole de wrapper et la configuration des hooks sont décrits dans [docs/adapters.md](adapters.md#7-reminder-injection-all-hosts).
 - **Compétences multiplateformes** : `rsteam setup` installe un protocole `AGENTS.md` délimité par des marqueurs, six compétences standard sous `.agents/skills/` (`research-core`, `research-design`, `research-experiment`, `research-literature`, `research-review`, `research-write`) et un pointeur `CLAUDE.md` facultatif. Les compétences incluent des exemples de propriété, de délégation, de portée, de codes de sortie, de sécurité et de commandes pour les modes équipe et recherche.
-- **Tableau de bord local autonome (`rsteam ui`)** : interface web `127.0.0.1` sans build offrant acceptation/retour des éléments, approbation/rejet/annulation des expériences, canevas d’architecture SVG interactif (déplacement, zoom, sélection multiple, copie de citation, notes persistantes, disposition/archivage/restauration), liste de lecture, chronologie d’activité, aperçu des livrables, thèmes clair/sombre et bascule ZH/EN.
+- **Tableau de bord local autonome (`rsteam ui`)** : interface web `127.0.0.1` sans build offrant acceptation/retour des éléments, approbation/rejet/annulation des expériences, canevas d’architecture SVG interactif (déplacement, zoom, sélection multiple, copie de citation, notes persistantes, disposition/archivage/restauration), liste de lecture, chronologie d’activité, aperçu des livrables, thèmes clair/sombre et bascule ZH/EN. Le serveur n’accepte que le lien d’amorçage à usage unique affiché au démarrage, conserve la session dans un cookie HttpOnly, envoie des en-têtes anti-iframe et refuse les requêtes API cross-origin.
 
 ## Prérequis
 
 - Node.js `>= 22`
 
-## Installation (locale)
+## Installation
+
+Installez la CLI depuis npm (les deux commandes `rsteam` et `research-team` deviennent disponibles) :
+
+```bash
+npm install -g research-team-cli
+```
+
+Pour un dépôt local, créez un lien local à la place :
 
 ```bash
 cd /path/to/research-team-cli
@@ -44,6 +55,20 @@ rsteam schema
 ```
 
 L’alias `research-team` est également installé.
+
+### Configuration globale (une fois par machine)
+
+Au lieu de coller un long prompt dans chaque dépôt, installez une fois la règle de routage globale, les six compétences et le hook de rappel dans la configuration utilisateur de l’hôte. Choisissez le ou les hôtes que vous utilisez :
+
+```bash
+rsteam setup --global --host all
+# ou un seul hôte : codex, claude, agy
+rsteam setup --global --host codex
+```
+
+L’installateur fusionne ses entrées dans la configuration existante sans remplacer les autres réglages ni les autres hooks ; une nouvelle exécution est sans risque. Utilisez `--dry-run` pour prévisualiser ou `--no-hooks` pour ignorer la configuration des hooks. Après l’installation, rechargez ou redémarrez l’hôte et acceptez la demande de confiance éventuelle pour le hook.
+
+Dans un nouveau projet, dites simplement à l’agent : « Lance un flux de recherche avec rsteam : <votre objectif>. » Dans un espace de travail contenant déjà `.research/`, ouvrez la session normalement : le hook injecte le court rappel d’état et la compétence globale guide l’agent vers l’espace de travail. Les projets sans rapport restent entièrement silencieux. Après une mise à jour, relancez la même commande avec `--force` pour actualiser les compétences fournies.
 
 ### Mettre à jour les prompts et compétences installés
 
@@ -92,6 +117,8 @@ rsteam ui --port 3847
 | `resume` | Bref contexte compact en lecture seule (`--compact`, `--since`, `--item`) |
 | `state` | État complet de l’espace de travail correspondant à DSH `research_state` |
 | `next` | Vue de répartition pour le planificateur (`--role`, `--resource`) |
+| `reminder` | Court rappel de projet en lecture seule pour l’injection par l’hôte (`--format text` ou `json`, `--since <fingerprint>`, `--max-chars <n>`) |
+| `hook` | Adaptateur de cycle de vie de l’hôte pour l’injection de rappels (`claude`/`codex`/`agy` ; SessionStart/UserPromptSubmit pour Claude et Codex, SessionStart/PreInvocation pour Antigravity ; `--force`, `--heartbeat <0-100>`) |
 | `verify` | Paquet de vérification (portée, nommage des documents, livrables, contrôles d’architecture) ; `--item <id> [--allow <prefixes>] [--paths <files>]` |
 | `worklog` | `init`, `plan`, `list`, `get`, `update`, `claim`, `gate`, `note`, `progress`, `decision-mode` ; `--owner` est requis avec `claim` |
 | `exp` | `policy`, `list`, `get`, `register`, `prepare`, `check-start`, `start`, `check-stop`, `finish`, `cancel`, `reject` ; `cancel` a pour alias `withdraw`/`revoke` |
@@ -127,6 +154,7 @@ La CLI n’essaie pas de deviner quel preset hôte est en cours d’exécution. 
 - `RSTEAM_ROOT` : remplacer la racine du projet (idéal pour les worktrees Git qui partagent un même journal `.research/`)
 - `RSTEAM_ACTOR` : consigner qui a effectué les mutations dans `history` et `PROGRESS.md` (par ex. `codex`, `claude`, `antigravity`)
 - `RSTEAM_ROLE` : restreindre le rôle qu’une session d’agent peut revendiquer ; n’affecte que `worklog claim`
+- `RSTEAM_REMINDER_STATE_DIR` : remplacer le répertoire de cache par session utilisé par `rsteam hook claude`, `rsteam hook codex` et `rsteam hook agy` (par défaut `~/.config/research-team-cli/reminders`) ; à garder hors de l’espace de travail du projet.
 - `RSTEAM_ZOTERO_API_KEY` / `RSTEAM_ZOTERO_SERVER_ID` / `RSTEAM_ZOTERO_KEY_FILE` : authentification Zotero déléguée
 - `RSTEAM_ZOTERO_URL` : remplacer l’URL locale de l’API Zotero (par défaut `http://127.0.0.1:23119/api`)
 - `RSTEAM_HUMAN_APPROVAL` : **harnais de test uniquement** (`1` contourne les contrôles de porte humaine pour les tests de contrat). Les agents ne doivent jamais la définir ; ce n’est pas un mécanisme d’approbation utilisateur.

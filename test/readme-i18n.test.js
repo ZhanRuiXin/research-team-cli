@@ -64,7 +64,7 @@ for (const entry of ALL) {
     const h2 = (withoutFences.match(/^## /gm) ?? []).length
     const h3 = (withoutFences.match(/^### /gm) ?? []).length
     assert.equal(h2, 9, `${path.basename(file)} has ${h2} level-2 headings`)
-    assert.equal(h3, 1, `${path.basename(file)} has ${h3} level-3 headings`)
+    assert.equal(h3, 2, `${path.basename(file)} has ${h3} level-3 headings`)
   })
 
   test(`${lang}: carries its language selector and valid language links`, () => {

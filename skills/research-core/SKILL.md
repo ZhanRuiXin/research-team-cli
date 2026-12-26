@@ -1,16 +1,17 @@
 ---
 name: research-core
-description: Universal research workspace protocol for rsteam CLI. Use whenever entering, planning, executing, resuming, verifying, or handing off work in a research repository using .research/ and runs/. Covers team roles and the single-researcher Research Mode profile across Codex, Claude Code, Antigravity, Cursor, Gemini CLI, and ACP schedulers.
+description: Universal research workspace protocol for rsteam CLI. Use when the user asks to start, resume, or continue a research workflow with rsteam (including a new repository without .research/), or whenever entering, planning, executing, verifying, or handing off work in a research repository using .research/ and runs/. Covers starting with rsteam init, team roles, and the single-researcher Research Mode profile across Codex, Claude Code, Antigravity, Cursor, Gemini CLI, and ACP schedulers.
 ---
 
 # Research Core Protocol (`rsteam`)
 
 `.research/` and `runs/` are the **single authoritative research state** of the workspace. They are shared across agents and compatible with `dsh-research-team-preset` team and Research Mode workspaces. The CLI is generic: it reads and writes the same ledger whichever host preset you run under; the preset's prompt decides whether a session is a team or a single researcher.
 
-## First Action On Entry / Resume
-1. Run `rsteam resume --compact` (read-only, zero side effects).
-2. Read only the work item you need with `rsteam worklog get --id <id>`; never scan the whole store unnecessarily.
-3. For a brand-new project where substantive research begins, run `rsteam init --objective "<one-line goal>"`. Simple one-off questions need no initialization.
+## Start On Entry / Resume
+1. If `.research/` already exists, run `rsteam resume --compact` first (read-only, zero side effects). Use the workspace state as authoritative.
+2. If `.research/` does not exist and the user explicitly asks to start an rsteam research workflow, run `rsteam init --objective "<the user's goal>"` once, then run `rsteam resume --compact`. Ask for the objective if the user did not state one. Do not initialize for ordinary coding or a simple one-off question.
+3. After initialization, run `rsteam resume --compact` at the start and at checkpoints. `rsteam reminder --format text` returns a short host-injectable reminder (or use `--since <fingerprint>`; unchanged state produces empty text). A host reminder hook is silent until the workspace is initialized, so a new project needs the explicit init above.
+4. Read only the work item you need with `rsteam worklog get --id <id>`; never scan the whole store unnecessarily.
 
 ## Modes, Ownership, and Delegation
 - **Team workspace**: use exactly one of the eight role owners: `advisor`, `researcher`, `data`, `designer`, `builder`, `runner`, `reviewer`, `writer`. Set an item's owner when it is created (or update it), before any claim. `--actor <name>` records provenance only and never changes ownership.

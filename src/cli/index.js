@@ -15,6 +15,7 @@ import {
   attachmentCreateProblem,
   autoArchiveEnabled,
   buildNext,
+  buildReminder,
   buildResume,
   buildState,
   buildVerify,
@@ -77,6 +78,11 @@ import {
   writeWorklogSettings
 } from '../core/index.js'
 import {
+  REMINDER_DEFAULT_MAX_CHARS,
+  REMINDER_MAX_MAX_CHARS,
+  REMINDER_MIN_MAX_CHARS
+} from '../core/reminder.js'
+import {
   EXIT_CONFLICT,
   EXIT_HUMAN,
   EXIT_INPUT,
@@ -87,11 +93,13 @@ import {
   parseIntegerFlag,
   parseJsonFlag,
   readStructuredInput,
+  shouldUseJson,
   writeEnvelope
 } from './io.js'
 import { checkRoleEnforcement, requireHumanGate } from './guard.js'
+import { HOOK_HOSTS, runHookCommand } from './hook.js'
 import { COMMAND_REGISTRY, querySchema, renderActionHelp, renderResourceHelp, renderTopHelp } from './schema.js'
-import { setupWorkspace } from '../setup/index.js'
+import { GLOBAL_SETUP_HOSTS, setupGlobalHosts, setupWorkspace } from '../setup/index.js'
 import { createUiServer } from '../ui/server.js'
 import { openUrl } from './ui-open.js'
 
@@ -186,7 +194,7 @@ function renderVerifyText(data) {
   return lines.join('\n')
 }
 
-export async function runCli(argv, { env = process.env, stream = process.stdout, cwd = process.cwd() } = {}) {
+export async function runCli(argv, { env = process.env, stream = process.stdout, stderr = process.stderr, cwd = process.cwd() } = {}) {
   const startedAt = Date.now()
   const { positionals, flags } = parseArgv(argv)
   const format = typeof flags.format === 'string' ? flags.format.toLowerCase() : undefined
@@ -254,7 +262,30 @@ export async function runCli(argv, { env = process.env, stream = process.stdout,
   }
 
   const isInitCmd = cmd === 'init' || (cmd === 'worklog' && sub === 'init')
-  const root = resolveProjectRoot({ root: flags.root, cwd, env, forInit: isInitCmd })
+  let hookPayload = null
+  if (cmd === 'hook') {
+    if (!HOOK_HOSTS.includes(sub)) {
+      stderr.write(`rsteam hook: unknown host "${sub || ''}"; supported: ${HOOK_HOSTS.join(', ')}\n`)
+      return EXIT_INPUT
+    }
+    try {
+      const hasExplicitInput = flags.input !== undefined || flags['input-file'] !== undefined || flags.stdin === true
+      hookPayload = await readStructuredInput(hasExplicitInput ? flags : { ...flags, stdin: true })
+    } catch (error) {
+      stderr.write(`rsteam hook: ${error instanceof Error ? error.message : String(error)}\n`)
+      return EXIT_INPUT
+    }
+  }
+  let hookCwd = cwd
+  if (cmd === 'hook' && hookPayload !== null) {
+    const payloadCwd = typeof hookPayload.cwd === 'string' ? hookPayload.cwd.trim() : ''
+    const workspacePath = Array.isArray(hookPayload.workspacePaths)
+      ? hookPayload.workspacePaths.find((value) => typeof value === 'string' && value.trim() !== '')?.trim() ?? ''
+      : ''
+    if (payloadCwd !== '') hookCwd = payloadCwd
+    else if (workspacePath !== '') hookCwd = workspacePath
+  }
+  const root = resolveProjectRoot({ root: flags.root, cwd: hookCwd, env, forInit: isInitCmd })
 
   const runMutation = (fn) => {
     if (dryRun) {
@@ -278,7 +309,7 @@ export async function runCli(argv, { env = process.env, stream = process.stdout,
 
   try {
     let body = {}
-    if (flags.input !== undefined || flags['input-file'] !== undefined || flags.stdin === true) {
+    if (cmd !== 'hook' && (flags.input !== undefined || flags['input-file'] !== undefined || flags.stdin === true)) {
       body = await readStructuredInput(flags)
     }
 
@@ -325,6 +356,42 @@ export async function runCli(argv, { env = process.env, stream = process.stdout,
       return respondOk(data, { textRenderer: renderNextText })
     }
 
+    /* ---------------- reminder ---------------- */
+    if (cmd === 'reminder') {
+      const maxChars = parseIntegerFlag(flags['max-chars'], 'max-chars')
+      if (
+        maxChars !== undefined &&
+        (maxChars < REMINDER_MIN_MAX_CHARS || maxChars > REMINDER_MAX_MAX_CHARS)
+      ) {
+        return respondCoreError(
+          `max-chars must be between ${REMINDER_MIN_MAX_CHARS} and ${REMINDER_MAX_MAX_CHARS}.`,
+          'VALIDATION_ERROR'
+        )
+      }
+      const data = buildReminder(root, {
+        maxChars: maxChars ?? REMINDER_DEFAULT_MAX_CHARS,
+        since: typeof flags.since === 'string' ? flags.since : ''
+      })
+      if (!shouldUseJson(format, stream)) {
+        if (data.text !== '') stream.write(data.text.endsWith('\n') ? data.text : `${data.text}\n`)
+        return EXIT_OK
+      }
+      return respondOk(data, { textRenderer: (d) => d.text })
+    }
+
+    /* ---------------- host hook adapters ---------------- */
+    if (cmd === 'hook') {
+      return runHookCommand({
+        host: sub,
+        flags,
+        root,
+        payload: hookPayload ?? {},
+        env,
+        stream,
+        stderr
+      })
+    }
+
     /* ---------------- verify ---------------- */
     if (cmd === 'verify') {
       const itemId = typeof flags.item === 'string' ? flags.item : sub
@@ -353,6 +420,37 @@ export async function runCli(argv, { env = process.env, stream = process.stdout,
 
     /* ---------------- setup ---------------- */
     if (cmd === 'setup') {
+      const globalHost = typeof flags.host === 'string' ? flags.host.trim().toLowerCase() : ''
+      if (globalHost !== '') {
+        if (flags.global !== true) return respondCoreError('`--host` must be combined with `--global`.', 'VALIDATION_ERROR')
+        if (flags.target !== undefined || flags['global-target'] !== undefined || flags['skills-dir'] !== undefined) {
+          return respondCoreError('`--host` must be combined only with --global; --target, --global-target, and --skills-dir are not allowed.', 'VALIDATION_ERROR')
+        }
+        const hosts = globalHost === 'all' ? [...GLOBAL_SETUP_HOSTS] : [globalHost]
+        const result = setupGlobalHosts({
+          hosts,
+          env,
+          force: flags.force === true,
+          dryRun,
+          includeHooks: flags.hooks !== false
+        })
+        if (result.error) return respondCoreError(result.error)
+        return respondOk(result, {
+          textRenderer: (d) => {
+            const lines = [
+              `Global setup ${d.dryRun ? '(dry-run) ' : ''}complete for ${d.hosts.join(', ')}`,
+              ...d.updated.map((entry) => `  + ${entry}`),
+              ...d.skipped.map((entry) => `  = ${entry} (kept)`),
+              d.hooksConfigured ? '' : 'Reminder hooks were not configured (--no-hooks).'
+            ].filter((line) => line !== '')
+            if (d.hosts.some((host) => host === 'codex' || host === 'agy')) {
+              lines.push('Review and trust any new hook in the host where required; then reload or restart the host.')
+            }
+            lines.push('Start: in a new project ask the agent to start an rsteam research workflow with an objective; in an initialized project ask it to continue.')
+            return lines.join('\n')
+          }
+        })
+      }
       const target = typeof flags.target === 'string' ? flags.target : 'all'
       const result = setupWorkspace(root, {
         target,
@@ -377,15 +475,16 @@ export async function runCli(argv, { env = process.env, stream = process.stdout,
     if (cmd === 'ui') {
       const port = parseIntegerFlag(flags.port, 'port') ?? 3847
       const host = typeof flags.host === 'string' ? flags.host : '127.0.0.1'
-      const { server, url } = createUiServer({ root, host, port })
+      const { server, url, bootstrapToken } = createUiServer({ root, host, port })
       await new Promise((resolve, reject) => {
         server.once('error', reject)
         server.listen(port, host, resolve)
       })
       const addr = server.address()
       const actualUrl = typeof addr === 'object' && addr ? `http://${host}:${addr.port}` : url
-      process.stderr.write(`rsteam dashboard running at ${actualUrl}\nProject root: ${root}\nPress Ctrl+C to stop.\n`)
-      if (flags['no-browser'] !== true) openUrl(actualUrl)
+      const bootstrapUrl = `${actualUrl}/?token=${encodeURIComponent(bootstrapToken)}`
+      process.stderr.write(`rsteam dashboard running at ${bootstrapUrl}\nProject root: ${root}\nThis one-time link authorizes this dashboard process; do not share it.\nPress Ctrl+C to stop.\n`)
+      if (flags['no-browser'] !== true) openUrl(bootstrapUrl)
       await new Promise((resolve) => {
         const shutdown = () => {
           server.close(() => resolve())

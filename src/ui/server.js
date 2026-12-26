@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import http from 'node:http'
 import path from 'node:path'
+import { randomBytes, timingSafeEqual } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import {
   arrangeArchitectureCard,
@@ -24,6 +25,13 @@ import {
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const PUBLIC_DIR = path.join(HERE, 'public')
 const MAX_BODY_BYTES = 256 * 1024
+const SESSION_COOKIE = 'rsteam_ui_session'
+const SECURITY_HEADERS = Object.freeze({
+  'Content-Security-Policy': "frame-ancestors 'self'",
+  'X-Frame-Options': 'DENY',
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer'
+})
 
 const ALLOWED_ASSETS = new Map([
   ['app.js', 'application/javascript; charset=utf-8'],
@@ -60,23 +68,54 @@ const MIME_BY_EXT = {
 
 function isLoopbackHost(raw) {
   const value = String(raw ?? '').trim().toLowerCase()
-  if (!value) return true
+  if (!value) return false
   const hostname = value.startsWith('[') ? value.slice(1, value.indexOf(']')) : value.split(':')[0]
   return hostname === '127.0.0.1' || hostname === 'localhost' || hostname === '::1'
 }
 
 function trustedRequest(req) {
-  const host = req.headers?.host
-  if (host && !isLoopbackHost(host)) return false
+  const host = typeof req.headers?.host === 'string' ? req.headers.host.trim().toLowerCase() : ''
+  if (!host || !isLoopbackHost(host)) return false
   const origin = req.headers?.origin
   if (!origin) return true
   try {
     const parsed = new URL(origin)
-    if (host && parsed.host === host) return true
-    return ['127.0.0.1', 'localhost', '::1', '[::1]'].includes(parsed.hostname)
+    return parsed.protocol === 'http:' && parsed.host.toLowerCase() === host
   } catch {
     return false
   }
+}
+
+function applySecurityHeaders(res) {
+  for (const [name, value] of Object.entries(SECURITY_HEADERS)) res.setHeader(name, value)
+}
+
+function sessionCookie(token) {
+  return `${SESSION_COOKIE}=${token}; HttpOnly; SameSite=Strict; Path=/`
+}
+
+function readCookie(req, name) {
+  const raw = req.headers?.cookie
+  if (typeof raw !== 'string' || raw.trim() === '') return ''
+  for (const part of raw.split(';')) {
+    const at = part.indexOf('=')
+    if (at < 0) continue
+    if (part.slice(0, at).trim() !== name) continue
+    const value = part.slice(at + 1).trim()
+    try {
+      return decodeURIComponent(value)
+    } catch {
+      return ''
+    }
+  }
+  return ''
+}
+
+function tokensMatch(candidate, expected) {
+  if (typeof candidate !== 'string' || candidate.length === 0) return false
+  const left = Buffer.from(candidate, 'utf8')
+  const right = Buffer.from(expected, 'utf8')
+  return left.length === right.length && timingSafeEqual(left, right)
 }
 
 function sendJson(res, status, payload) {
@@ -131,8 +170,12 @@ export function createUiServer({ root, host = '127.0.0.1', port = 3847 } = {}) {
     throw new Error('createUiServer requires a project root path')
   }
   const projectRoot = path.resolve(root)
+  const bootstrapToken = randomBytes(32).toString('base64url')
+  const sessionToken = randomBytes(32).toString('base64url')
+  let bootstrapConsumed = false
 
   const server = http.createServer(async (req, res) => {
+    applySecurityHeaders(res)
     try {
       if (!trustedRequest(req)) {
         sendJson(res, 403, { ok: false, error: 'Requests must originate from localhost.' })
@@ -140,6 +183,27 @@ export function createUiServer({ root, host = '127.0.0.1', port = 3847 } = {}) {
       }
       const url = new URL(req.url ?? '/', `http://${host}:${port}`)
       const pathname = url.pathname
+
+      if (req.method === 'GET' && (pathname === '/' || pathname === '/index.html') && url.searchParams.has('token')) {
+        const presented = url.searchParams.get('token') ?? ''
+        if (bootstrapConsumed || !tokensMatch(presented, bootstrapToken)) {
+          sendJson(res, 401, { ok: false, error: 'Invalid or already used dashboard link. Restart `rsteam ui` for a new link.' })
+          return
+        }
+        bootstrapConsumed = true
+        res.writeHead(302, {
+          location: '/',
+          'set-cookie': sessionCookie(sessionToken),
+          'cache-control': 'no-store'
+        })
+        res.end()
+        return
+      }
+
+      if (!tokensMatch(readCookie(req, SESSION_COOKIE), sessionToken)) {
+        sendJson(res, 401, { ok: false, error: 'Dashboard session required. Open the link printed by `rsteam ui`.' })
+        return
+      }
 
       if (req.method === 'GET' && (pathname === '/' || pathname === '/index.html')) {
         const html = fs.readFileSync(path.join(PUBLIC_DIR, 'index.html'), 'utf8')
@@ -283,6 +347,7 @@ export function createUiServer({ root, host = '127.0.0.1', port = 3847 } = {}) {
   return {
     server,
     root: projectRoot,
-    url: `http://${host}:${port}`
+    url: `http://${host}:${port}`,
+    bootstrapToken
   }
 }
