@@ -25,7 +25,7 @@
 - **Orchestrator 與 ACP 就緒**：`rsteam resume`、`rsteam next`、`rsteam verify`、`rsteam state`，以及 `RSTEAM_ROOT` / `RSTEAM_ACTOR` / `RSTEAM_ROLE` 環境注入。本機 `.research/.lock`、`.research/.idempotency.json` 與 `team/` 快取屬於內部檔案。
 - **輕量宿主提醒**：`rsteam reminder` 回傳唯讀的專案狀態簡短提醒，附帶 SHA-256 狀態指紋，並支援以 `--since` 抑制未變化的輸出，供包裝器與提示詞 hook 使用；`rsteam hook claude`、`rsteam hook codex` 與 `rsteam hook agy` 分別接入 Claude Code（SessionStart/UserPromptSubmit）、Codex（SessionStart/UserPromptSubmit）和 Antigravity（SessionStart/PreInvocation）的 hooks。包裝器協定與各宿主設定見 [docs/adapters.md](adapters.md#7-reminder-injection-all-hosts)。
 - **跨平台技能**：`rsteam setup` 安裝由標記包圍的 `AGENTS.md` 協定、六個標準 `.agents/skills/`（`research-core`、`research-design`、`research-experiment`、`research-literature`、`research-review`、`research-write`）以及可選的 `CLAUDE.md` 指標。這些技能包含團隊與科研模式的擁有權、委派、範圍、結束碼、安全與指令範例。
-- **獨立本機儀表板（`rsteam ui`）**：零建置的 `127.0.0.1` Web UI，支援工作項目接受/退回、實驗核准/拒絕/取消、互動式 SVG 架構畫布（平移、縮放、多選、引用複製、持久備註、自動排版/封存/還原）、閱讀清單、活動時間線、交付物預覽、淺色/深色主題以及中英文切換。服務只接受啟動時印出的一次性引導連結，將本次工作階段保存在 HttpOnly Cookie 中，傳送防嵌入回應標頭，並拒絕跨來源 API 要求。
+- **獨立本機儀表板（`rsteam ui`）**：零建置的 `127.0.0.1` Web UI，支援工作項目接受/退回、實驗核准/拒絕/取消、互動式 SVG 架構畫布（平移、縮放、多選、引用複製、持久備註、自動排版/封存/還原）、閱讀清單、活動時間線、交付物預覽、淺色/深色主題以及中英文切換。服務在執行期間接受啟動時印出的可重複使用引導連結，將本次工作階段保存在 HttpOnly Cookie 中，傳送防嵌入回應標頭，並拒絕跨來源 API 要求。
 
 ## 環境需求
 

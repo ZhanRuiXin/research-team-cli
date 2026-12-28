@@ -11,6 +11,8 @@
       zoomIn: '放大',
       zoomOut: '缩小',
       resizerTitle: '拖动调整高度，双击恢复默认',
+      zoomReset: '重置缩放',
+      archHint: '单击或框选节点，针对它提问',
       archCatalogCollapse: '收起目录',
       archCatalogExpand: '展开目录 ({count})',
       archNotesToggle: '说明与备注',
@@ -32,6 +34,7 @@
       approvalAuto: '自动审批',
       showDone: '显示已完成',
       hideDone: '隐藏已完成',
+      doneCount: '已完成 {count}',
       showArchived: '显示已归档',
       hideArchived: '隐藏已归档',
       autoArchive: '自动归档',
@@ -127,6 +130,8 @@
       zoomIn: 'Zoom in',
       zoomOut: 'Zoom out',
       resizerTitle: 'Drag to resize height, double-click to reset',
+      zoomReset: 'Reset zoom',
+      archHint: 'Click or drag-select nodes to ask about them',
       archCatalogCollapse: 'Hide catalog',
       archCatalogExpand: 'All cards ({count})',
       archNotesToggle: 'Notes & info',
@@ -148,6 +153,7 @@
       approvalAuto: 'Automatic',
       showDone: 'Show completed',
       hideDone: 'Hide completed',
+      doneCount: '{count} completed',
       showArchived: 'Show archived',
       hideArchived: 'Hide archived',
       autoArchive: 'Auto-archive',
@@ -333,6 +339,7 @@
   const expandedItems = new Set()
   const expandedRuns = new Set()
   const openLitCats = new Set()
+  const expandedLitEntries = new Set()
   let litInitialized = false
   const selectedNodes = new Set()
   let view = { x: 0, y: 0, scale: 1 }
@@ -397,6 +404,10 @@
       const btn = panel.querySelector('[data-toggle-panel]')
       if (btn) btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true')
     }
+    const workPair = $('workPair')
+    if (workPair) workPair.classList.toggle('is-pair', foldedPanels.worklog !== true && foldedPanels.exp !== true)
+    const bottomPair = $('bottomPair')
+    if (bottomPair) bottomPair.classList.toggle('is-pair', foldedPanels.lit !== true && foldedPanels.activity !== true)
   }
 
   function showToast(msg) {
@@ -417,7 +428,7 @@
   }
 
   function captureScrolls() {
-    const ids = ['worklogBody', 'expBody', 'litBody', 'activityBody', 'archChips', 'archNotes']
+    const ids = ['worklogBody', 'expScroll', 'litBody', 'activityBody', 'archChips', 'archNotes']
     const saved = {}
     for (const id of ids) {
       const node = $(id)
@@ -566,6 +577,37 @@
       subParts.push(t('stepsCount', { done: steps.filter((s) => s.status === 'done' || s.status === 'canceled').length, total: steps.length }))
     }
 
+    const metaParts = [`#${item.id}`]
+    if (item.owner) metaParts.push(`@${item.owner}`)
+    if (item.next) metaParts.push(`${t('nextLabel')}${item.next}`)
+    for (const part of subParts) metaParts.push(part)
+    const atButton = el('button', {
+      className: 'at-btn',
+      type: 'button',
+      textContent: '@',
+      title: t('quoteItem', { id: item.id, title: item.title }),
+      onClick: (e) => { e.stopPropagation(); copyText(t('quoteItem', { id: item.id, title: item.title })) }
+    })
+    const stateControl = needsAttn
+      ? el('span', { className: 'rtp-inline-decide' }, [
+          el('button', {
+            className: 'btn btn-sm btn-ok',
+            type: 'button',
+            textContent: t('accept'),
+            onClick: (e) => { e.stopPropagation(); postAction({ op: 'item-decide', itemId: item.id, decision: 'accept' }) }
+          }),
+          el('button', {
+            className: 'btn btn-sm btn-danger',
+            type: 'button',
+            textContent: t('sendBack'),
+            onClick: (e) => {
+              e.stopPropagation()
+              const reason = prompt(t('returnReason'), '')
+              if (reason !== null) postAction({ op: 'item-decide', itemId: item.id, decision: 'return', reason })
+            }
+          })
+        ])
+      : el('span', { className: `badge badge-${item.status}`, textContent: statusLabel(item.status) })
     const head = el('div', {
       className: 'row-head',
       onClick: () => {
@@ -574,30 +616,20 @@
         renderWorklog()
       }
     }, [
-      el('div', { className: 'row-title-wrap' }, [
+      el('span', { className: `rtp-dot badge-${item.status}`, 'aria-hidden': 'true' }),
+      el('div', { className: 'row-main' }, [
         el('div', { className: 'row-title-line' }, [
-          el('span', { className: 'row-id', textContent: item.id }),
-          el('span', { className: 'row-title', textContent: item.title })
+          el('span', { className: 'row-title', textContent: item.title }),
+          stateControl,
+          atButton
         ]),
-        subParts.length > 0 ? el('div', { className: 'row-sub', textContent: subParts.join(' · ') }) : null
-      ]),
-      el('div', { className: 'row-meta' }, [
-        item.owner ? el('span', { className: 'badge', textContent: roleLabel(item.owner) }) : null,
-        el('span', { className: `badge badge-${item.status}`, textContent: statusLabel(item.status) }),
-        el('button', {
-          className: 'btn btn-sm btn-ghost',
-          type: 'button',
-          textContent: '@',
-          title: t('quoteItem', { id: item.id, title: item.title }),
-          onClick: (e) => { e.stopPropagation(); copyText(t('quoteItem', { id: item.id, title: item.title })) }
-        })
+        metaParts.length > 0 ? el('div', { className: 'row-sub', textContent: metaParts.join(' · ') }) : null
       ])
     ])
     card.appendChild(head)
 
     if (expanded) {
       const detail = el('div', { className: 'row-detail' })
-      if (item.next) detail.appendChild(el('div', { className: 'detail-kv' }, [el('strong', { textContent: t('nextLabel') }), item.next]))
       if (item.blocked) detail.appendChild(el('div', { className: 'detail-kv' }, [el('strong', { textContent: t('blockedLabel') }), item.blocked]))
       if (item.summary) detail.appendChild(el('div', { className: 'detail-kv' }, [el('strong', { textContent: t('summaryLabel') }), item.summary]))
       if (item.base || item.head) {
@@ -663,25 +695,6 @@
           }))
         }
         detail.appendChild(delRow)
-      }
-      if (needsAttn) {
-        detail.appendChild(el('div', { className: 'detail-actions' }, [
-          el('button', {
-            className: 'btn btn-sm btn-ok',
-            type: 'button',
-            textContent: t('accept'),
-            onClick: () => postAction({ op: 'item-decide', itemId: item.id, decision: 'accept' })
-          }),
-          el('button', {
-            className: 'btn btn-sm btn-danger',
-            type: 'button',
-            textContent: t('sendBack'),
-            onClick: () => {
-              const reason = prompt(t('returnReason'), '')
-              if (reason !== null) postAction({ op: 'item-decide', itemId: item.id, decision: 'return', reason })
-            }
-          })
-        ]))
       }
       if (steps.length > 0) {
         const stepList = el('div', { className: 'step-list' })
@@ -768,11 +781,49 @@
       const needsAttn = run.state === 'awaiting_approval'
       const card = el('div', { className: `row-card${needsAttn ? ' needs-attention' : ''}${expanded ? ' is-expanded' : ''}` })
       const dur = formatDuration(run.elapsedMs)
-      const subParts = []
-      if (dur) subParts.push(run.state === 'running' ? t('runningFor', { elapsed: dur }) : t('took', { elapsed: dur }))
-      if (run.seeds) subParts.push(t('seedsLabel', { seeds: run.seeds }))
-      if (run.budget) subParts.push(t('budgetLabel', { budget: run.budget }))
-
+      const timed = dur ? (run.state === 'running' ? t('runningFor', { elapsed: dur }) : t('took', { elapsed: dur })) : ''
+      const subParts = [
+        run.resource,
+        run.seeds ? t('seedsLabel', { seeds: run.seeds }) : '',
+        timed
+      ].filter(Boolean)
+      const atButton = el('button', {
+        className: 'at-btn',
+        type: 'button',
+        textContent: '@',
+        title: t('quoteRun', { name: run.name }),
+        onClick: (e) => { e.stopPropagation(); copyText(t('quoteRun', { name: run.name })) }
+      })
+      const stateControl = needsAttn
+        ? el('span', { className: 'rtp-inline-decide' }, [
+            el('button', {
+              className: 'btn btn-sm btn-ok',
+              type: 'button',
+              textContent: t('approve'),
+              onClick: (e) => { e.stopPropagation(); postAction({ op: 'exp-approve', runId: run.name, decision: 'approved' }) }
+            }),
+            el('button', {
+              className: 'btn btn-sm btn-danger',
+              type: 'button',
+              textContent: t('reject'),
+              onClick: (e) => { e.stopPropagation(); postAction({ op: 'exp-approve', runId: run.name, decision: 'rejected' }) }
+            })
+          ])
+        : el('span', { className: 'rtp-state-control' }, [
+            el('span', { className: `badge badge-${run.state}`, textContent: runStateLabel(run.state) }),
+            ['planned', 'approved'].includes(run.state)
+              ? el('button', {
+                  className: 'btn btn-sm btn-danger',
+                  type: 'button',
+                  textContent: t('cancel'),
+                  onClick: (e) => {
+                    e.stopPropagation()
+                    const reason = prompt(t('cancelReason'), '')
+                    if (reason !== null) postAction({ op: 'exp-cancel', runId: run.name, reason })
+                  }
+                })
+              : null
+          ])
       card.appendChild(el('div', {
         className: 'row-head',
         onClick: () => {
@@ -781,27 +832,29 @@
           renderExperiments()
         }
       }, [
-        el('div', { className: 'row-title-wrap' }, [
+        el('span', { className: `rtp-dot badge-${run.state}`, 'aria-hidden': 'true' }),
+        el('div', { className: 'row-main' }, [
           el('div', { className: 'row-title-line' }, [
-            el('span', { className: 'row-id', textContent: run.name }),
-            el('span', { className: 'row-title', textContent: run.question || run.resource || run.name })
+            el('span', { className: 'row-title row-run-name', textContent: run.name }),
+            stateControl,
+            atButton
           ]),
           subParts.length > 0 ? el('div', { className: 'row-sub', textContent: subParts.join(' · ') }) : null
-        ]),
-        el('div', { className: 'row-meta' }, [
-          run.resource ? el('span', { className: 'badge', textContent: run.resource }) : null,
-          el('span', { className: `badge badge-${run.state}`, textContent: runStateLabel(run.state) }),
-          el('button', {
-            className: 'btn btn-sm btn-ghost',
-            type: 'button',
-            textContent: '@',
-            title: t('quoteRun', { name: run.name }),
-            onClick: (e) => { e.stopPropagation(); copyText(t('quoteRun', { name: run.name })) }
-          })
         ])
       ]))
       if (expanded) {
         const detail = el('div', { className: 'row-detail' })
+        const readyPills = el('div', { className: 'detail-pills' })
+        for (const [label, ok] of [
+          [t('readyCode'), run.codeReady],
+          [t('readyConfig'), run.configReady],
+          [t('readyLauncher'), run.launcherReady],
+          [t('readyReview'), run.reviewReady]
+        ]) {
+          readyPills.appendChild(el('span', { className: `badge${ok ? ' badge-ready-ok' : ''}`, textContent: `${ok ? '✓' : '○'} ${label}` }))
+        }
+        detail.appendChild(readyPills)
+        if (run.question) detail.appendChild(el('div', { className: 'detail-kv' }, [el('strong', { textContent: t('questionLabel') }), run.question]))
         if (run.hypothesis) detail.appendChild(el('div', { className: 'detail-kv' }, [el('strong', { textContent: t('hypothesisLabel') }), run.hypothesis]))
         if (run.decisionRule) detail.appendChild(el('div', { className: 'detail-kv' }, [el('strong', { textContent: t('ruleLabel') }), run.decisionRule]))
         if (run.budget) {
@@ -813,44 +866,6 @@
         if (run.blocker) detail.appendChild(el('div', { className: 'detail-kv' }, [el('strong', { textContent: t('blockedLabel') }), run.blocker]))
         if (run.reason) detail.appendChild(el('div', { className: 'detail-kv' }, [el('strong', { textContent: t('reasonLabel') }), run.reason]))
         if (run.evidence) detail.appendChild(el('div', { className: 'detail-kv' }, [el('strong', { textContent: t('evidenceLabel') }), run.evidence]))
-        const readyPills = el('div', { className: 'detail-pills' })
-        for (const [label, ok] of [
-          [t('readyCode'), run.codeReady],
-          [t('readyConfig'), run.configReady],
-          [t('readyLauncher'), run.launcherReady],
-          [t('readyReview'), run.reviewReady]
-        ]) {
-          readyPills.appendChild(el('span', { className: `badge${ok ? ' badge-ready-ok' : ''}`, textContent: `${ok ? '✓' : '○'} ${label}` }))
-        }
-        detail.appendChild(readyPills)
-
-        const actions = el('div', { className: 'detail-actions' })
-        if (run.state === 'awaiting_approval') {
-          actions.appendChild(el('button', {
-            className: 'btn btn-sm btn-ok',
-            type: 'button',
-            textContent: t('approve'),
-            onClick: () => postAction({ op: 'exp-approve', runId: run.name, decision: 'approved' })
-          }))
-          actions.appendChild(el('button', {
-            className: 'btn btn-sm btn-danger',
-            type: 'button',
-            textContent: t('reject'),
-            onClick: () => postAction({ op: 'exp-approve', runId: run.name, decision: 'rejected' })
-          }))
-        }
-        if (['planned', 'awaiting_approval', 'approved'].includes(run.state)) {
-          actions.appendChild(el('button', {
-            className: 'btn btn-sm',
-            type: 'button',
-            textContent: t('cancel'),
-            onClick: () => {
-              const reason = prompt(t('cancelReason'), '')
-              if (reason !== null) postAction({ op: 'exp-cancel', runId: run.name, reason })
-            }
-          }))
-        }
-        if (actions.childNodes.length > 0) detail.appendChild(actions)
         card.appendChild(detail)
       }
       body.appendChild(card)
@@ -876,8 +891,11 @@
           renderLiterature()
         }
       }, [
-        el('span', { textContent: `${isOpen ? '▾' : '▸'} ${cat.label}` }),
-        el('span', { className: 'badge', textContent: String(cat.entries.length) })
+        el('span', { className: 'lit-cat-name' }, [
+          el('span', { className: 'chevron', textContent: isOpen ? '▾' : '▸' }),
+          el('span', { textContent: cat.label })
+        ]),
+        el('span', { className: 'lit-cat-count', textContent: String(cat.entries.length) })
       ]))
       if (isOpen) {
         const list = el('div', { className: 'lit-entries' })
@@ -885,14 +903,53 @@
           list.appendChild(el('div', { className: 'empty empty-compact', textContent: t('noLitEntries') }))
         }
         for (const entry of cat.entries) {
-          list.appendChild(el('div', { className: 'lit-entry' }, [
-            el('div', { className: 'lit-title', textContent: `${entry.title}${entry.year ? ` (${entry.year})` : ''}` }),
-            el('div', { className: 'detail-actions' }, [
-              el('button', { className: 'btn btn-sm btn-ghost', type: 'button', textContent: `\\cite{${entry.key}}`, onClick: () => copyText(`\\cite{${entry.key}}`) }),
-              el('button', { className: 'btn btn-sm btn-ghost', type: 'button', textContent: t('openZotero'), onClick: () => postAction({ op: 'open-zotero', id: entry.key }) })
+          const entryOpen = expandedLitEntries.has(entry.key)
+          const authors = Array.isArray(entry.authors) ? entry.authors.filter(Boolean).join(', ') : ''
+          const metaParts = [authors, entry.year ? String(entry.year) : '', entry.key].filter(Boolean)
+          const meta = el('div', { className: 'lit-meta', textContent: metaParts.join(' · ') })
+          const toggleEntry = () => {
+            if (expandedLitEntries.has(entry.key)) expandedLitEntries.delete(entry.key)
+            else expandedLitEntries.add(entry.key)
+            renderLiterature()
+          }
+          const row = el('div', { className: `lit-entry${entryOpen ? ' is-open' : ''}` }, [
+            el('div', {
+              className: 'lit-entry-main',
+              role: 'button',
+              tabindex: '0',
+              'aria-expanded': entryOpen ? 'true' : 'false',
+              onClick: toggleEntry,
+              onKeydown: (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault()
+                  toggleEntry()
+                }
+              }
+            }, [
+              el('div', { className: 'lit-entry-text' }, [
+                el('div', { className: 'lit-title', textContent: entry.title }),
+                meta
+              ]),
+              el('div', { className: 'lit-actions' }, [
+                el('button', {
+                  className: 'btn btn-sm btn-ghost',
+                  type: 'button',
+                  textContent: t('copyQuote'),
+                  title: `\\cite{${entry.key}}`,
+                  onClick: (e) => { e.stopPropagation(); copyText(`\\cite{${entry.key}}`) }
+                }),
+                el('button', {
+                  className: 'btn btn-sm btn-ghost',
+                  type: 'button',
+                  textContent: t('openOs'),
+                  title: t('openZotero'),
+                  onClick: (e) => { e.stopPropagation(); postAction({ op: 'open-zotero', id: entry.key }) }
+                })
+              ])
             ]),
-            entry.note ? el('div', { className: 'lit-note', textContent: entry.note }) : null
-          ]))
+            entryOpen && entry.note ? el('div', { className: 'lit-note', textContent: entry.note }) : null
+          ])
+          list.appendChild(row)
         }
         box.appendChild(list)
       }
@@ -920,10 +977,17 @@
     }
     for (const row of rows.slice(0, 15)) {
       const badgeText = row.by ? roleLabel(row.by) : activityTypeLabel(row.type)
-      body.appendChild(el('div', { className: 'activity-row' }, [
-        el('span', { className: 'activity-at', textContent: String(row.at || '').slice(5, 16).replace('T', ' ') }),
-        el('span', { className: 'badge', textContent: badgeText }),
-        el('span', { className: 'activity-text', textContent: `${row.ref ? `${row.ref}: ` : ''}${formatActivitySummary(row)}` })
+      const tone = row.type === 'decision' ? 'badge-in_review'
+        : row.type === 'evidence' ? 'badge-done'
+          : row.type === 'progress' ? 'badge-in_progress'
+            : 'badge-stopped'
+      body.appendChild(el('div', { className: 'activity-row rtp-activity' }, [
+        el('span', { className: `rtp-dot activity-dot ${tone}`, 'aria-hidden': 'true' }),
+        el('div', { className: 'activity-main' }, [
+          el('div', { className: 'activity-text', textContent: `${row.ref ? `${row.ref}: ` : ''}${formatActivitySummary(row)}` }),
+          el('div', { className: 'activity-at', textContent: String(row.at || '').slice(5, 16).replace('T', ' ') })
+        ]),
+        el('span', { className: 'badge', textContent: badgeText })
       ]))
     }
   }
@@ -934,9 +998,9 @@
     return list.find((c) => c.id === selectedArchId) ?? list[0]
   }
 
-  const DEFAULT_CANVAS_H = 360
+  const DEFAULT_CANVAS_H = 320
   let canvasHeight = Number(localStorage.getItem('rsteam-ui:canvas-h')) || DEFAULT_CANVAS_H
-  canvasHeight = Math.min(720, Math.max(220, canvasHeight))
+  canvasHeight = Math.min(1000, Math.max(180, canvasHeight))
   let resizerDrag = null
 
   function applyCanvasHeight() {
@@ -1090,7 +1154,7 @@
       chips.appendChild(el('div', { className: 'arch-chips-summary' }, [
         el('div', { className: 'arch-chips-summary-left' }, [
           el('span', { className: 'badge', textContent: groupLabel(card.group || '架构') }),
-          el('span', { className: 'chip active', textContent: `${card.title} v${card.version}` })
+          el('span', { className: 'chip active', textContent: card.title, title: `${card.title} v${card.version}` })
         ]),
         el('button', {
           className: 'btn btn-sm btn-ghost',
@@ -1112,8 +1176,8 @@
           chipList.appendChild(el('button', {
             className: `chip${c.id === card.id ? ' active' : ''}${c.archived ? ' archived' : ''}`,
             type: 'button',
-            title: c.description || c.title,
-            textContent: `${c.title} v${c.version}`,
+            title: `${c.title} v${c.version}${c.description ? ` — ${c.description}` : ''}`,
+            textContent: c.title,
             onClick: () => {
               selectedArchId = c.id
               selectedNodes.clear()
@@ -1300,6 +1364,7 @@
     $('quoteBtn').classList.toggle('hidden', selectedNodes.size === 0)
     $('quoteBtn').textContent = `${t('copyQuote')} (${selectedNodes.size})`
     meta.textContent = `${card.title} v${card.version}${card.description ? ` — ${card.description}` : ''}`
+    $('archHint').textContent = t('archHint')
 
     const noteCount = (card.notes ?? []).length
     const notesBtn = $('toggleArchNotesBtn')
@@ -1380,21 +1445,30 @@
     $('rootPath').textContent = state.root
     $('refreshBtn').textContent = t('refresh')
     $('fitBtn').textContent = t('fit')
+    $('zoomResetBtn').textContent = '⟲'
+    $('zoomResetBtn').title = t('zoomReset')
+    $('zoomResetBtn').setAttribute('aria-label', t('zoomReset'))
     $('langBtn').textContent = lang === 'zh' ? 'EN' : '中文'
     $('themeBtn').textContent = theme === 'dark' ? t('light') : t('dark')
     const dot = $('statusDot')
     dot.textContent = dot.classList.contains('offline') ? t('offline') : t('live')
 
-    $('expTitle').textContent = `${t('experiments')} (${state.openRunsTotal ?? 0}/${state.runsTotal ?? 0})`
-    $('litTitle').textContent = `${t('literature')} (${state.literature?.count ?? 0})`
+    $('expTitle').textContent = t('experiments')
+    $('litTitle').textContent = t('literature')
     $('activityTitle').textContent = t('activity')
     $('archTitle').textContent = t('architecture')
     $('decisionModeLabel').textContent = t('decisionMode')
     $('approvalModeLabel').textContent = t('approvalMode')
     $('archAutoLabel').textContent = t('autoArchive')
-    $('toggleDoneItems').textContent = showDoneItems ? t('hideDone') : t('showDone')
-    $('toggleDoneRuns').textContent = showDoneRuns ? t('hideDone') : t('showDone')
+    const finishedItems = (state.cards ?? []).filter((c) => c.status === 'done' || c.status === 'canceled').length
+    const finishedRuns = Math.max(0, (state.runsTotal ?? 0) - (state.openRunsTotal ?? 0))
+    $('toggleDoneItems').textContent = showDoneItems ? t('hideDone') : t('doneCount', { count: finishedItems })
+    $('toggleDoneItems').classList.toggle('hidden', finishedItems === 0)
+    $('toggleDoneRuns').textContent = showDoneRuns ? t('hideDone') : t('doneCount', { count: finishedRuns })
+    $('toggleDoneRuns').classList.toggle('hidden', finishedRuns === 0)
     $('toggleArchivedArch').textContent = showArchivedArch ? t('hideArchived') : t('showArchived')
+    $('decisionModeSelect').title = t('decisionMode')
+    $('approvalModeSelect').title = t('approvalMode')
 
     updateSelectLabels()
     $('decisionModeSelect').value = state.decisionMode || 'human'
@@ -1404,7 +1478,7 @@
     const pItems = state.pendingHuman?.items?.length ?? 0
     const pRuns = state.pendingHuman?.runs?.length ?? 0
     const openItemsCount = (state.cards ?? []).filter((c) => c.status !== 'done' && c.status !== 'canceled').length
-    $('worklogTitle').textContent = `${t('worklog')} (${openItemsCount}/${state.itemsTotal ?? 0})`
+    $('worklogTitle').textContent = t('worklog')
     $('zoomOutBtn').setAttribute('aria-label', t('zoomOut'))
     $('zoomOutBtn').title = t('zoomOut')
     $('zoomInBtn').setAttribute('aria-label', t('zoomIn'))
@@ -1532,7 +1606,7 @@
   })
   window.addEventListener('mousemove', (e) => {
     if (resizerDrag) {
-      canvasHeight = Math.min(720, Math.max(220, resizerDrag.startH + (e.clientY - resizerDrag.sy)))
+        canvasHeight = Math.min(1000, Math.max(180, resizerDrag.startH + (e.clientY - resizerDrag.sy)))
       applyCanvasHeight()
       return
     }

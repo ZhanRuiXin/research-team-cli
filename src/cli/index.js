@@ -483,7 +483,7 @@ export async function runCli(argv, { env = process.env, stream = process.stdout,
       const addr = server.address()
       const actualUrl = typeof addr === 'object' && addr ? `http://${host}:${addr.port}` : url
       const bootstrapUrl = `${actualUrl}/?token=${encodeURIComponent(bootstrapToken)}`
-      process.stderr.write(`rsteam dashboard running at ${bootstrapUrl}\nProject root: ${root}\nThis one-time link authorizes this dashboard process; do not share it.\nPress Ctrl+C to stop.\n`)
+      process.stderr.write(`rsteam dashboard running at ${bootstrapUrl}\nProject root: ${root}\nThis reusable link authorizes this dashboard process; do not share it.\nPress Ctrl+C to stop.\n`)
       if (flags['no-browser'] !== true) openUrl(bootstrapUrl)
       await new Promise((resolve) => {
         const shutdown = () => {

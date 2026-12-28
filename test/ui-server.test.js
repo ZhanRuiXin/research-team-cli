@@ -123,7 +123,7 @@ async function stopUiCli(child) {
   })
 }
 
-test('UI server enforces one-time bootstrap, session cookie, same-origin requests, security headers, and human actions', async () => {
+test('UI server enforces token-gated bootstrap, session cookie, same-origin requests, security headers, and human actions', async () => {
   const root = makeTmp()
   let ui = null
   try {
@@ -146,7 +146,7 @@ test('UI server enforces one-time bootstrap, session cookie, same-origin request
 
     ui = await startUi(root)
 
-    // Nothing is readable or writable before a valid one-time link is opened.
+    // Nothing is readable or writable before a valid bootstrap link is opened.
     const unauthHtml = await fetch(`${ui.base}/`, { redirect: 'manual' })
     assert.equal(unauthHtml.status, 401)
     assertSecurityHeaders(unauthHtml)
@@ -166,8 +166,8 @@ test('UI server enforces one-time bootstrap, session cookie, same-origin request
     assertSecurityHeaders(badBootstrap)
     assert.equal(badBootstrap.headers.get('set-cookie'), null)
 
-    // The bootstrap link redirects to a clean URL, sets an HttpOnly Strict cookie,
-    // and cannot be replayed.
+    // The bootstrap link redirects to a clean URL and sets an HttpOnly Strict
+    // cookie; the same link can be opened again while this server is running.
     const boot = await fetch(ui.bootstrap, { redirect: 'manual' })
     assert.equal(boot.status, 302)
     assert.equal(boot.headers.get('location'), '/')
@@ -175,7 +175,9 @@ test('UI server enforces one-time bootstrap, session cookie, same-origin request
     assertSecurityHeaders(boot)
     const cookie = cookieFrom(boot)
     const reusedLink = await fetch(ui.bootstrap, { redirect: 'manual' })
-    assert.equal(reusedLink.status, 401)
+    assert.equal(reusedLink.status, 302)
+    assert.equal(reusedLink.headers.get('location'), '/')
+    assert.equal(cookieFrom(reusedLink), cookie)
 
     const wrongCookie = await fetch(`${ui.base}/api/state`, {
       headers: { cookie: 'rsteam_ui_session=wrong' }
@@ -254,7 +256,7 @@ test('UI server enforces one-time bootstrap, session cookie, same-origin request
   }
 })
 
-test('UI server rotates its one-time bootstrap token and session cookie on restart', async () => {
+test('UI server rotates its bootstrap token and session cookie on restart', async () => {
   const root = makeTmp()
   let first = null
   let second = null
@@ -290,14 +292,14 @@ test('UI server rotates its one-time bootstrap token and session cookie on resta
   }
 })
 
-test('rsteam ui prints a one-time bootstrap link and serves state only after it is opened', async () => {
+test('rsteam ui prints a reusable bootstrap link and serves state only after it is opened', async () => {
   const root = makeTmp()
   try {
     writePlan(root, { objective: 'CLI UI Test' })
     const { child, url, output } = await spawnUiCli(root)
     try {
       assert.match(url, /^http:\/\/127\.0\.0\.1:\d+\/\?token=[A-Za-z0-9_-]{43}$/)
-      assert.match(output, /This one-time link authorizes this dashboard process; do not share it\./)
+      assert.match(output, /This reusable link authorizes this dashboard process; do not share it\./)
       const origin = new URL(url).origin
       assert.equal((await fetch(`${origin}/api/state`)).status, 401)
 
@@ -309,7 +311,8 @@ test('rsteam ui prints a one-time bootstrap link and serves state only after it 
       assert.equal(state.worklog.objective, 'CLI UI Test')
 
       const replay = await fetch(url, { redirect: 'manual' })
-      assert.equal(replay.status, 401)
+      assert.equal(replay.status, 302)
+      assert.equal(replay.headers.get('location'), '/')
     } finally {
       await stopUiCli(child)
     }

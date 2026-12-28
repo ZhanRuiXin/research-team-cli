@@ -2,6 +2,14 @@
 
 All notable changes to research-team-cli (`rsteam`) are documented here. The project uses semantic versioning. The package is published on npm as `research-team-cli`; the current release is 0.1.0.
 
+## Unreleased
+
+- `rsteam ui`: the four readiness pills (Code, Config, Launcher, Review) now lead the expanded experiment detail, above the question and the other fields, instead of trailing at the bottom.
+- `rsteam ui`: Work items, Experiments, Literature and Activity now keep a fixed 520 px height whenever they are expanded, at both wide and narrow widths. Their bodies scroll inside the card, and folding a card still returns it to a header-only height.
+- `rsteam ui`: long work item titles keep their chips and @ action on the right instead of wrapping into a jagged stack, and the experiment dispatch strip now scrolls inside the experiment card instead of floating over the work items below.
+- `rsteam ui`: refreshed the research dashboard around the native DSH research panel layout — objective-first header, quiet section headings, Architecture → Work items + Experiments pairing, native-style rows, chips and canvas nodes — while deliberately keeping Literature and Activity side by side at the bottom.
+- `rsteam ui`: the bootstrap link printed at startup can now be opened again while the server is running, so another browser or tab can reuse the same link; the bootstrap token and session cookie still rotate on restart.
+
 ## 0.1.0 — 2026-12-26
 
 First public release.

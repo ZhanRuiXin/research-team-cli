@@ -172,7 +172,6 @@ export function createUiServer({ root, host = '127.0.0.1', port = 3847 } = {}) {
   const projectRoot = path.resolve(root)
   const bootstrapToken = randomBytes(32).toString('base64url')
   const sessionToken = randomBytes(32).toString('base64url')
-  let bootstrapConsumed = false
 
   const server = http.createServer(async (req, res) => {
     applySecurityHeaders(res)
@@ -186,11 +185,10 @@ export function createUiServer({ root, host = '127.0.0.1', port = 3847 } = {}) {
 
       if (req.method === 'GET' && (pathname === '/' || pathname === '/index.html') && url.searchParams.has('token')) {
         const presented = url.searchParams.get('token') ?? ''
-        if (bootstrapConsumed || !tokensMatch(presented, bootstrapToken)) {
-          sendJson(res, 401, { ok: false, error: 'Invalid or already used dashboard link. Restart `rsteam ui` for a new link.' })
+        if (!tokensMatch(presented, bootstrapToken)) {
+          sendJson(res, 401, { ok: false, error: 'Invalid dashboard link. Restart `rsteam ui` for a new link.' })
           return
         }
-        bootstrapConsumed = true
         res.writeHead(302, {
           location: '/',
           'set-cookie': sessionCookie(sessionToken),

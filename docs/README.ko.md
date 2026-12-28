@@ -25,7 +25,7 @@
 - **Orchestrator 및 ACP 지원**: `rsteam resume`, `rsteam next`, `rsteam verify`, `rsteam state`, 그리고 `RSTEAM_ROOT` / `RSTEAM_ACTOR` / `RSTEAM_ROLE` 환경 변수 주입. 로컬 `.research/.lock`, `.research/.idempotency.json`, `team/` 캐시는 내부 파일입니다.
 - **가벼운 호스트 리마인더**: `rsteam reminder`는 SHA-256 상태 지문이 포함된 짧은 읽기 전용 프로젝트 리마인더를 반환하며 `--since`로 바뀌지 않은 출력을 생략할 수 있어 래퍼나 프롬프트 훅에서 사용할 수 있습니다. `rsteam hook claude`, `rsteam hook codex`, `rsteam hook agy`는 각각 Claude Code(SessionStart/UserPromptSubmit), Codex(SessionStart/UserPromptSubmit), Antigravity(SessionStart/PreInvocation) 훅에 연결합니다. 래퍼 프로토콜과 호스트별 훅 설정은 [docs/adapters.md](adapters.md#7-reminder-injection-all-hosts)를 참조하세요.
 - **크로스 플랫폼 스킬**: `rsteam setup`은 마커로 경계가 지정된 `AGENTS.md` 프로토콜, 6개의 표준 `.agents/skills/`(`research-core`, `research-design`, `research-experiment`, `research-literature`, `research-review`, `research-write`), 선택적 `CLAUDE.md` 포인터를 설치합니다. 스킬에는 팀 및 리서치 모드의 소유권, 위임, 범위, 종료 코드, 안전, 명령 예시가 포함됩니다.
-- **독립 로컬 대시보드(`rsteam ui`)**: 제로 빌드 `127.0.0.1` 웹 UI로 워크로그 수락/반환, 실험 승인/거부/취소, 대화형 SVG 아키텍처 캔버스(패닝, 확대/축소, 다중 선택, 인용 복사, 지속 메모, 자동 정렬/아카이브/복원), 읽기 목록, 활동 타임라인, 산출물 미리보기, 라이트/다크 테마, 중국어/영어 전환을 제공합니다. 서버는 시작 시 출력된 일회성 부트스트랩 링크만 수락하고 세션을 HttpOnly 쿠키에 보관하며, 프레임 삽입 방지 헤더를 보내고 교차 출처 API 요청을 거부합니다.
+- **독립 로컬 대시보드(`rsteam ui`)**: 제로 빌드 `127.0.0.1` 웹 UI로 워크로그 수락/반환, 실험 승인/거부/취소, 대화형 SVG 아키텍처 캔버스(패닝, 확대/축소, 다중 선택, 인용 복사, 지속 메모, 자동 정렬/아카이브/복원), 읽기 목록, 활동 타임라인, 산출물 미리보기, 라이트/다크 테마, 중국어/영어 전환을 제공합니다. 서버는 실행 중인 동안 시작 시 출력된 재사용 가능한 부트스트랩 링크를 수락하고 세션을 HttpOnly 쿠키에 보관하며, 프레임 삽입 방지 헤더를 보내고 교차 출처 API 요청을 거부합니다.
 
 ## 요구 사항
 

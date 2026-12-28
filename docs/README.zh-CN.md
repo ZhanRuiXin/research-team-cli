@@ -25,7 +25,7 @@
 - **Orchestrator 与 ACP 就绪**：`rsteam resume`、`rsteam next`、`rsteam verify`、`rsteam state`，以及 `RSTEAM_ROOT` / `RSTEAM_ACTOR` / `RSTEAM_ROLE` 环境注入。本地 `.research/.lock`、`.research/.idempotency.json` 与 `team/` 缓存属于内部文件。
 - **轻量宿主提醒**：`rsteam reminder` 返回只读的项目状态短提醒，带有 SHA-256 状态指纹，并支持用 `--since` 抑制未变化输出，供包装器与提示词 hook 使用；`rsteam hook claude`、`rsteam hook codex` 与 `rsteam hook agy` 分别接入 Claude Code（SessionStart/UserPromptSubmit）、Codex（SessionStart/UserPromptSubmit）和 Antigravity（SessionStart/PreInvocation）的 hooks。包装器协议与各宿主配置见 [docs/adapters.md](adapters.md#7-reminder-injection-all-hosts)。
 - **跨平台技能**：`rsteam setup` 安装由标记包围的 `AGENTS.md` 协议、六个标准 `.agents/skills/`（`research-core`、`research-design`、`research-experiment`、`research-literature`、`research-review`、`research-write`）以及可选的 `CLAUDE.md` 指针。这些技能包含团队与科研模式的所有权、委派、范围、退出码、安全和命令示例。
-- **独立本地仪表盘（`rsteam ui`）**：零构建的 `127.0.0.1` Web UI，支持工作项接受/退回、实验批准/拒绝/取消、交互式 SVG 架构画布（平移、缩放、多选、引用复制、持久备注、自动排布/归档/恢复）、阅读清单、活动时间线、交付物预览、浅色/深色主题以及中英文切换。服务只接受启动时打印的一次性引导链接，将本次会话保存在 HttpOnly Cookie 中，发送防嵌入响应头，并拒绝跨源 API 请求。
+- **独立本地仪表盘（`rsteam ui`）**：零构建的 `127.0.0.1` Web UI，支持工作项接受/退回、实验批准/拒绝/取消、交互式 SVG 架构画布（平移、缩放、多选、引用复制、持久备注、自动排布/归档/恢复）、阅读清单、活动时间线、交付物预览、浅色/深色主题以及中英文切换。服务在运行期间接受启动时打印的可复用引导链接，将本次会话保存在 HttpOnly Cookie 中，发送防嵌入响应头，并拒绝跨源 API 请求。
 
 ## 环境要求
 

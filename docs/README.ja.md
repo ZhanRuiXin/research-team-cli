@@ -25,7 +25,7 @@
 - **Orchestrator および ACP 対応**：`rsteam resume`、`rsteam next`、`rsteam verify`、`rsteam state`、および `RSTEAM_ROOT` / `RSTEAM_ACTOR` / `RSTEAM_ROLE` による環境変数注入。ローカルの `.research/.lock`、`.research/.idempotency.json`、`team/` キャッシュは内部ファイルです。
 - **軽量なホスト向けリマインダー**：`rsteam reminder` は SHA-256 状態フィンガープリント付きの短い読み取り専用プロジェクトリマインダーを返し、`--since` で変化のない出力を抑制できるため、ラッパーやプロンプトフックから利用できます。`rsteam hook claude`、`rsteam hook codex`、`rsteam hook agy` は、それぞれ Claude Code（SessionStart/UserPromptSubmit）、Codex（SessionStart/UserPromptSubmit）、Antigravity（SessionStart/PreInvocation）のフックに接続します。ラッパー契約と各ホストのフック設定は [docs/adapters.md](adapters.md#7-reminder-injection-all-hosts) を参照してください。
 - **クロスプラットフォームスキル**：`rsteam setup` は、マーカーで囲まれた `AGENTS.md` プロトコル、標準の 6 つの `.agents/skills/`（`research-core`、`research-design`、`research-experiment`、`research-literature`、`research-review`、`research-write`）、任意の `CLAUDE.md` へのポインタをインストールします。スキルにはチームおよびリサーチモードの所有権、委任、スコープ、終了コード、安全性、コマンド例が含まれます。
-- **スタンドアロンのローカルダッシュボード（`rsteam ui`）**：ゼロビルドの `127.0.0.1` Web UI。ワークログの承認/差し戻し、実験の承認/却下/キャンセル、対話型 SVG アーキテクチャキャンバス（パン、ズーム、複数選択、引用コピー、永続ノート、自動整列/アーカイブ/復元）、読書リスト、アクティビティタイムライン、成果物プレビュー、ライト/ダークテーマ、中国語/英語の切替を備えます。サーバーは起動時に表示される一度限りのブートストラップリンクだけを受け付け、セッションを HttpOnly Cookie に保持し、フレーム埋め込み防止ヘッダーを送信して、クロスオリジンの API リクエストを拒否します。
+- **スタンドアロンのローカルダッシュボード（`rsteam ui`）**：ゼロビルドの `127.0.0.1` Web UI。ワークログの承認/差し戻し、実験の承認/却下/キャンセル、対話型 SVG アーキテクチャキャンバス（パン、ズーム、複数選択、引用コピー、永続ノート、自動整列/アーカイブ/復元）、読書リスト、アクティビティタイムライン、成果物プレビュー、ライト/ダークテーマ、中国語/英語の切替を備えます。サーバーは稼働中、起動時に表示される再利用可能なブートストラップリンクを受け付け、セッションを HttpOnly Cookie に保持し、フレーム埋め込み防止ヘッダーを送信して、クロスオリジンの API リクエストを拒否します。
 
 ## 要件
 
