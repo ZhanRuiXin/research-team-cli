@@ -1,8 +1,8 @@
 # Changelog
 
-All notable changes to research-team-cli (`rsteam`) are documented here. The project uses semantic versioning. The package is published on npm as `research-team-cli`; the current release is 0.1.0.
+All notable changes to research-team-cli (`rsteam`) are documented here. The project uses semantic versioning. The package is published on npm as `research-team-cli`; the current release is 0.1.1.
 
-## Unreleased
+## 0.1.1 — 2026-12-29
 
 - `rsteam ui`: the four readiness pills (Code, Config, Launcher, Review) now lead the expanded experiment detail, above the question and the other fields, instead of trailing at the bottom.
 - `rsteam ui`: Work items, Experiments, Literature and Activity now keep a fixed 520 px height whenever they are expanded, at both wide and narrow widths. Their bodies scroll inside the card, and folding a card still returns it to a header-only height.

@@ -4,7 +4,7 @@
 
 研究ワークスペースを管理する汎用の **Agent ネイティブ CLI**。`dsh-research-team-preset` のチームモードおよびリサーチモードのワークスペースと同じ `.research/`・`runs/` 状態形式を使用し、**Codex**、**Claude Code**、**Antigravity（Standard および Orchestrator モード）**、**Cursor**、**Gemini CLI**、外部の **ACP マルチエージェントスケジューラ** で動作します。
 
-**バージョン 0.1.0** · **更新 2026-12-26**
+**バージョン 0.1.1** · **更新 2026-12-29**
 
 ## 主な機能
 

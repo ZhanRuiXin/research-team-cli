@@ -4,7 +4,7 @@
 
 Universelle **Agent-native CLI** zur Verwaltung von Forschungsarbeitsbereichen. Sie verwendet dasselbe `.research/`- und `runs/`-Statusformat wie die Team- und Forschungsmodus-Arbeitsbereiche von `dsh-research-team-preset` und läuft mit **Codex**, **Claude Code**, **Antigravity (Standard- und Orchestrator-Modus)**, **Cursor**, **Gemini CLI** sowie externen **ACP-Multi-Agent-Schedulern**.
 
-**Version 0.1.0** · **Aktualisiert 2026-12-26**
+**Version 0.1.1** · **Aktualisiert 2026-12-29**
 
 ## Hauptfunktionen
 

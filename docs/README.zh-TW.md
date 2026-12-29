@@ -4,7 +4,7 @@
 
 通用的 **Agent 原生 CLI**，用於管理研究工作區。它與 `dsh-research-team-preset` 的團隊模式與科研模式工作區使用相同的 `.research/` 與 `runs/` 狀態格式，可運行於 **Codex**、**Claude Code**、**Antigravity（Standard 與 Orchestrator 模式）**、**Cursor**、**Gemini CLI** 以及外部 **ACP 多代理排程器**。
 
-**版本 0.1.0** · **更新 2026-12-26**
+**版本 0.1.1** · **更新 2026-12-29**
 
 ## 主要功能
 

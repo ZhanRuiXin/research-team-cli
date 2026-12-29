@@ -4,7 +4,7 @@
 
 연구 워크스페이스 관리를 위한 범용 **Agent 네이티브 CLI**입니다. `dsh-research-team-preset`의 팀 모드 및 리서치 모드 워크스페이스와 동일한 `.research/` 및 `runs/` 상태 형식을 사용하며 **Codex**, **Claude Code**, **Antigravity(Standard 및 Orchestrator 모드)**, **Cursor**, **Gemini CLI**, 외부 **ACP 다중 에이전트 스케줄러**에서 동작합니다.
 
-**버전 0.1.0** · **업데이트 2026-12-26**
+**버전 0.1.1** · **업데이트 2026-12-29**
 
 ## 주요 기능
 
