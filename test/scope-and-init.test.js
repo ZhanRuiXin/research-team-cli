@@ -44,6 +44,20 @@ test('checkScope and docsNamingIssues enforce write envelopes and ignore interna
   assert.equal(naming.length, 2)
 })
 
+test('docsNamingIssues flags revision copies while allowing same-stem exports', () => {
+  const copies = docsNamingIssues([
+    'docs/reports/001-ok/report.md',
+    'docs/reports/001-ok/report.docx',
+    'docs/reports/001-ok/report-v2.md',
+    'docs/reports/001-ok/report-final.pdf',
+    'docs/reports/001-ok/report-2026-12-30.md'
+  ])
+  assert.equal(copies.length, 3)
+  for (const issue of copies) assert.match(issue, /replace revisions in place/)
+  const clean = docsNamingIssues(['docs/reports/001-ok/report.md', 'docs/reports/001-ok/report.docx', 'docs/design/question.md'], ['question'])
+  assert.deepEqual(clean, [])
+})
+
 test('checkGitScope reads git diff range', async () => {
   const root = makeTmp()
   try {

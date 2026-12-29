@@ -154,11 +154,11 @@ export const COMMAND_REGISTRY = {
     }
   },
   arch: {
-    summary: 'Manage dagre-laid-out architecture cards under .research/architecture/',
+    summary: 'Manage dagre-laid-out architecture cards under .research/architecture/ (show only the model-design overview; give every node a concise description)',
     actions: {
       list: { tier: 'read', summary: 'List architecture cards', flags: {} },
       get: { tier: 'read', summary: 'Read one architecture card', flags: { id: { type: 'string', required: true } } },
-      save: { tier: 'write', summary: 'Create or update an architecture card (pass --input/--input-file/--stdin and expectedVersion)', flags: { id: { type: 'string' }, expectedVersion: { type: 'integer' } } },
+      save: { tier: 'write', summary: 'Create or update an architecture card (give every node a concise description up to 120 characters; pass --input/--input-file/--stdin and expectedVersion)', flags: { id: { type: 'string' }, expectedVersion: { type: 'integer' } } },
       check: { tier: 'read', summary: 'Audit layout numerically (overlaps, tight gaps, outside canvas, crossings, edge-node hits)', flags: { id: { type: 'string', required: true } } },
       arrange: { tier: 'write', summary: 'Re-layout card automatically and audit', flags: { id: { type: 'string', required: true } } },
       archive: { tier: 'write', summary: 'Archive card without deleting', flags: { id: { type: 'string', required: true } } },

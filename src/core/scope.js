@@ -125,6 +125,7 @@ const DOCS_PAPER_FILE = /^(main|\d{2}-[a-z0-9][a-z0-9-]*)\.(tex|md|docx?|pdf)$/
 const DOCS_FIGURE_FILE = /^fig-[a-z0-9][a-z0-9-]*\.(pdf|svg|png|jpe?g|eps|webp)$/
 const DOCS_SLUG_SEGMENT = /^[a-z0-9][a-z0-9._-]*$/
 const DOCS_UPPER_OK = new Set(['INDEX.md', 'README.md'])
+const DOCS_COPY_VARIANT = /(?:[-_.](?:v\d+|version[-_]?\d+|final(?:[-_]?\d+)?|copy(?:[-_]?\d+)?|draft(?:[-_]?\d+)?|old|bak|backup)|[-_](?:19|20)\d{2}[-_]?\d{2}[-_]?\d{2}|[-_]?\d{8})$/i
 
 export function docsNamingIssues(files, designIds = []) {
   const ids = new Set(designIds.filter((id) => typeof id === 'string'))
@@ -138,6 +139,14 @@ export function docsNamingIssues(files, designIds = []) {
     const loose = parts.filter((part) => !DOCS_SLUG_SEGMENT.test(part) && !DOCS_UPPER_OK.has(part))
     if (loose.length > 0) {
       issues.push(`${rel}: each path segment is a lowercase ASCII slug, got ${loose.map((part) => `"${part}"`).join(', ')}`)
+      continue
+    }
+    const variant = parts.some((part) => {
+      const stem = part.includes('.') ? part.slice(0, part.lastIndexOf('.')) : part
+      return DOCS_COPY_VARIANT.test(stem)
+    })
+    if (variant) {
+      issues.push(`${rel}: replace revisions in place; do not create -v2, final, dated, or copied variants`)
       continue
     }
     const [area, second, ...rest] = parts

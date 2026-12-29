@@ -55,7 +55,7 @@ export function classifyError(message, rawCode = '') {
     code === 'LIBRARY_CONFLICT' ||
     code === 'ROLE_RESTRICTED' ||
     code === 'INVALID_TRANSITION' ||
-    /version conflict|Policy revision changed|pinned at v|already running|already (completed|stopped|failed|canceled|rejected)|Unmet dependency|Resource occupied|Not next for|owned by|cannot move|cannot enter in_progress|entered only by|still has \d+ open step|An estimate cannot authorize a stop|No verified elapsed hard limit|Scientific stop requires|Research-only blocked decisions|Restore architecture|Cannot prepare|Cannot reject|Recover project policy|not prepared|Run is not prepared|still referenced by active work|Cannot verify architecture|Link a successor|no work item|only running experiments can be checked|no migration backup/i.test(msg)
+    /version conflict|Policy revision changed|pinned at v|already running|already (completed|stopped|failed|canceled|rejected)|Unmet dependency|Resource occupied|Not next for|owned by|cannot move|cannot enter in_progress|entered only by|still has \d+ open step|An estimate cannot authorize a stop|No verified elapsed hard limit|Scientific stop requires|Research-only blocked decisions|Restore architecture|Cannot create architecture|Cannot restore architecture|active \(unarchived\)|Cannot prepare|Cannot reject|Recover project policy|not prepared|Run is not prepared|still referenced by active work|Cannot verify architecture|Link a successor|no work item|only running experiments can be checked|no migration backup/i.test(msg)
   ) {
     const inferredCode =
       code ||
@@ -129,13 +129,20 @@ export function writeEnvelope({ ok, data, error, meta, format, textRenderer, str
     if (error.hint) target.write(`Hint: ${error.hint}\n`)
     return
   }
+  const archiveHint = typeof meta?.architectureArchiveHint === 'string' && meta.architectureArchiveHint !== ''
+    ? `\nArchive hint: ${meta.architectureArchiveHint}\n`
+    : ''
+  const descriptionWarning = typeof meta?.architectureDescriptionWarning === 'string' && meta.architectureDescriptionWarning !== ''
+    ? `\nDescription warning: ${meta.architectureDescriptionWarning}\n`
+    : ''
+  const metaNotes = `${archiveHint}${descriptionWarning}`
   if (typeof textRenderer === 'function') {
     const text = textRenderer(data)
-    stream.write(text.endsWith('\n') ? text : `${text}\n`)
+    stream.write(`${text.endsWith('\n') ? text : `${text}\n`}${metaNotes}`)
   } else if (typeof data === 'string') {
-    stream.write(data.endsWith('\n') ? data : `${data}\n`)
+    stream.write(`${data.endsWith('\n') ? data : `${data}\n`}${metaNotes}`)
   } else {
-    stream.write(`${JSON.stringify(data, null, 2)}\n`)
+    stream.write(`${JSON.stringify(data, null, 2)}\n${metaNotes}`)
   }
 }
 

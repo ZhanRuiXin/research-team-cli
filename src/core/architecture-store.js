@@ -2,6 +2,9 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 
+export const ARCH_ACTIVE_MAX = 5
+export const ARCH_ACTIVE_SOFT = 3
+
 export function sanitizeCardId(value) {
   const id = typeof value === 'string' ? value.trim().toLowerCase() : ''
   return /^[a-z0-9][a-z0-9_-]{0,63}$/.test(id) ? id : undefined
@@ -21,6 +24,30 @@ export function readArchitectureCard(root, id) {
   }
 }
 
+export function activeArchitectureCount(root) {
+  let names = []
+  try {
+    names = fs.readdirSync(architectureDir(root)).filter((name) => name.endsWith('.json'))
+  } catch {
+    return 0
+  }
+  let count = 0
+  for (const name of names) {
+    const id = name.slice(0, -5)
+    if (sanitizeCardId(id) === undefined) continue
+    const card = readArchitectureCard(root, id)
+    if (card !== undefined && card.archived !== true) count += 1
+  }
+  return count
+}
+
+export function architectureArchiveHint(root) {
+  const active = activeArchitectureCount(root)
+  if (active <= ARCH_ACTIVE_SOFT) return ''
+  const hint = `${active} active (unarchived) architecture cards (soft limit ${ARCH_ACTIVE_SOFT}, hard limit ${ARCH_ACTIVE_MAX}). Archive stale or superseded cards with \`rsteam arch archive --id <id>\`.`
+  return active >= ARCH_ACTIVE_MAX ? `${hint} New cards are blocked until one is archived.` : hint
+}
+
 export function storeJson(file, data) {
   fs.mkdirSync(path.dirname(file), { recursive: true })
   const tmp = `${file}.${randomUUID()}.tmp`
@@ -37,6 +64,14 @@ export function setArchitectureArchived(root, id, archived, retirement) {
   if (clean === undefined) return { error: 'id must match [a-z0-9][a-z0-9_-]{0,63}' }
   const card = readArchitectureCard(root, clean)
   if (!card || card.id !== clean) return { error: `No architecture card "${clean}".` }
+  if (archived !== true && card.archived === true) {
+    const active = activeArchitectureCount(root)
+    if (active >= ARCH_ACTIVE_MAX) {
+      return {
+        error: `Cannot restore architecture card "${clean}": ${active} active (unarchived) cards already reach the limit of ${ARCH_ACTIVE_MAX}. Archive a stale or superseded card first with \`rsteam arch archive --id <id>\`.`
+      }
+    }
+  }
   const next = { ...card, archived: archived === true, archivedAt: archived === true ? new Date().toISOString() : '' }
   if (retirement) next.retirement = retirement
   else delete next.retirement

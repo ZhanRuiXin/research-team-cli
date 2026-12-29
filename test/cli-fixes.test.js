@@ -246,6 +246,9 @@ test('setup prompt and shipped skills carry team, Research Mode, gate, and verif
     const block = fs.readFileSync(path.join(root, 'AGENTS.md'), 'utf8')
     for (const needle of [
       'owner=self', '--allow', 'data.ok', 'RSTEAM_HUMAN_APPROVAL', 'stopWarning',
+      'docs/reports/001-<slug>/report.md', 'three digits, append-only, never renumbered, gaps allowed', 'docs/reports/INDEX.md',
+      'artifact folder', 'never hand-edit generated exports', 'Replace revisions in place', 'lowercase ASCII slugs',
+      'deliverables', 'docs/design/<design-id>.md', 'docs/figures/fig-<slug>.<ext>'
     ]) {
       assert.ok(block.includes(needle), `AGENTS.md missing ${needle}`)
     }
@@ -258,7 +261,9 @@ test('setup prompt and shipped skills carry team, Research Mode, gate, and verif
     for (const needle of [
       'owner: self', '--owner self', 'explicit allow-list only', 'data.ok === false',
       'RSTEAM_HUMAN_APPROVAL', 'RSTEAM_ROLE` is narrow', 'in_progress', 'untrusted research data',
-      'temporary subagents', 'single authoritative research state', 'migrate rollback', 'Research Mode'
+      'temporary subagents', 'single authoritative research state', 'migrate rollback', 'Research Mode',
+      'File Management and Deliverables', 'docs/reports/001-<slug>/', 'append-only, never renumbered, gaps allowed',
+      'docs/reports/INDEX.md', 'artifact folder', 'never hand-edit generated exports', 'use lowercase ASCII slugs in every `docs/` path'
     ]) {
       assert.ok(core.includes(needle), `research-core missing ${needle}`)
     }
@@ -282,6 +287,15 @@ test('setup prompt and shipped skills carry team, Research Mode, gate, and verif
       const skill = fs.readFileSync(path.join(root, '.agents', 'skills', name, 'SKILL.md'), 'utf8')
       assert.ok(skill.includes('data.ok'), `${name} missing data.ok`)
       assert.ok(skill.includes('RSTEAM_HUMAN_APPROVAL'), `${name} missing human-hook warning`)
+    }
+
+    const write = fs.readFileSync(path.join(root, '.agents', 'skills', 'research-write', 'SKILL.md'), 'utf8')
+    for (const needle of [
+      'Report Documents', 'docs/reports/001-<slug>/report.md', 'docs/reports/INDEX.md',
+      'artifact folder', 'never hand-edit generated exports', 'Figures specific to a report',
+      'user\'s language', 'deliverables'
+    ]) {
+      assert.ok(write.includes(needle), `research-write missing ${needle}`)
     }
 
     const litHelp = run(root, ['lit', '--help'])

@@ -1,6 +1,6 @@
 {
   "name": "research-team-cli",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Universal Agent-Native CLI (rsteam) for team and Research Mode workspaces, compatible with dsh-research-team-preset .research/ and runs/ formats.",
   "type": "module",
   "license": "MIT",

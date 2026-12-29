@@ -1,11 +1,13 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import dagre from '@dagrejs/dagre'
-import { architectureDir, readArchitectureCard, sanitizeCardId, setArchitectureArchived } from './architecture-store.js'
+import { ARCH_ACTIVE_MAX, activeArchitectureCount, architectureDir, readArchitectureCard, sanitizeCardId, setArchitectureArchived } from './architecture-store.js'
 import { autoArchiveEnabled, finishPendingArchives, removalError, setAutoArchive } from './architecture-life.js'
 
 export {
+  ARCH_ACTIVE_MAX,
   architectureDir,
+  activeArchitectureCount,
   readArchitectureCard,
   sanitizeCardId,
   setArchitectureArchived,
@@ -15,7 +17,7 @@ export {
   setAutoArchive
 }
 
-const ARCH_MAX_NODES = 200
+export const ARCH_MAX_NODES = 200
 const ARCH_DESC_MAX = 120
 export const NODE_KINDS = Object.freeze(['input', 'module', 'output', 'data', 'loss', 'note'])
 export const CARD_KINDS = Object.freeze(['method', 'model', 'experiment', 'pipeline'])
@@ -55,6 +57,13 @@ function overlongDescriptions(input, previous) {
     }
   }
   return issues
+}
+
+export function missingNodeDescriptions(card) {
+  const nodes = Array.isArray(card?.nodes) ? card.nodes : []
+  return nodes
+    .filter((node) => node !== null && typeof node === 'object' && String(node.description ?? '').trim() === '')
+    .map((node) => String(node.id ?? ''))
 }
 
 export function normalizeArchitectureCard(input, previous) {
@@ -467,6 +476,14 @@ export function saveArchitectureCard(root, input, expectedVersion) {
   const id = sanitizeCardId(input?.id)
   if (id === undefined) return { error: 'id must match [a-z0-9][a-z0-9_-]{0,63}' }
   const previous = readArchitectureCard(root, id)
+  if (previous === undefined) {
+    const active = activeArchitectureCount(root)
+    if (active >= ARCH_ACTIVE_MAX) {
+      return {
+        error: `Cannot create architecture card "${id}": ${active} active (unarchived) cards already reach the limit of ${ARCH_ACTIVE_MAX}. Archive a stale or superseded card first with \`rsteam arch archive --id <id>\`.`
+      }
+    }
+  }
   if (expectedVersion !== undefined && expectedVersion !== null) {
     const current = previous?.version ?? 0
     if (current !== Number(expectedVersion)) {

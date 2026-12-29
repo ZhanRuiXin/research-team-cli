@@ -11,7 +11,9 @@ import {
   appendLibraryLog,
   appendProgress,
   applyMigration,
+  architectureArchiveHint,
   arrangeArchitectureCard,
+  missingNodeDescriptions,
   attachmentCreateProblem,
   autoArchiveEnabled,
   buildNext,
@@ -286,6 +288,17 @@ export async function runCli(argv, { env = process.env, stream = process.stdout,
     else if (workspacePath !== '') hookCwd = workspacePath
   }
   const root = resolveProjectRoot({ root: flags.root, cwd: hookCwd, env, forInit: isInitCmd })
+
+  const archArchiveMeta = () => {
+    const hint = architectureArchiveHint(root)
+    return hint ? { architectureArchiveHint: hint } : {}
+  }
+  const archDescriptionMeta = (value) => {
+    const missing = missingNodeDescriptions(value?.card ?? value)
+    return missing.length === 0 ? {} : {
+      architectureDescriptionWarning: `Missing node description for: ${missing.join(', ')}. Give every node a concise description (up to ${120} characters) that says what it represents or computes.`
+    }
+  }
 
   const runMutation = (fn) => {
     if (dryRun) {
@@ -860,7 +873,7 @@ export async function runCli(argv, { env = process.env, stream = process.stdout,
     /* ---------------- arch ---------------- */
     if (cmd === 'arch') {
       if (!sub) return respondCoreError('Missing arch action. Run `rsteam arch --help`.', 'UNKNOWN_COMMAND')
-      if (sub === 'list') return respondOk(listArchitectureCards(root))
+      if (sub === 'list') return respondOk(listArchitectureCards(root), { meta: archArchiveMeta() })
       if (sub === 'get') {
         const id = flags.id ?? arg1
         const card = readArchitectureCard(root, id)
@@ -871,7 +884,7 @@ export async function runCli(argv, { env = process.env, stream = process.stdout,
         const id = flags.id ?? arg1
         const card = readArchitectureCard(root, id)
         if (!card) return respondCoreError(`No architecture card "${String(id)}".`)
-        return respondOk(checkArchitectureCard(card))
+        return respondOk(checkArchitectureCard(card), { meta: { ...archArchiveMeta(), ...archDescriptionMeta(card) } })
       }
       if (sub === 'save') {
         const cardInput = body.card ?? body
@@ -883,7 +896,7 @@ export async function runCli(argv, { env = process.env, stream = process.stdout,
         const card = { ...cardInput, ...(id ? { id } : {}) }
         const res = runMutation((isDry) => (isDry ? { dryRun: true, card, expectedVersion } : saveArchitectureCard(root, card, expectedVersion)))
         if (!res.ok) return respondCoreError(res.value.error)
-        return respondOk(res.value, { meta: res.replayed ? { idempotent_replay: true } : {} })
+        return respondOk(res.value, { meta: { ...archArchiveMeta(), ...archDescriptionMeta(res.value), ...(res.replayed ? { idempotent_replay: true } : {}) } })
       }
       if (sub === 'arrange') {
         const id = flags.id ?? arg1
@@ -898,13 +911,13 @@ export async function runCli(argv, { env = process.env, stream = process.stdout,
           return { ok: audit.ok, id: saved.id, version: saved.version, canvas: saved.canvas, moved: arranged.moved, nodes: audit.nodes, edges: audit.edges, issues: audit.issues }
         })
         if (!res.ok) return respondCoreError(res.value.error)
-        return respondOk(res.value)
+        return respondOk(res.value, { meta: archArchiveMeta() })
       }
       if (sub === 'archive' || sub === 'restore') {
         const id = flags.id ?? arg1
         const res = runMutation((isDry) => (isDry ? { dryRun: true, id, archived: sub === 'archive' } : setArchitectureArchived(root, id, sub === 'archive')))
         if (!res.ok) return respondCoreError(res.value.error)
-        return respondOk(res.value)
+        return respondOk(res.value, { meta: archArchiveMeta() })
       }
       if (sub === 'remove') {
         const id = flags.id ?? arg1

@@ -4,7 +4,7 @@
 
 CLI **agent-native** universal para gestionar espacios de trabajo de investigación. Utiliza el mismo formato de estado `.research/` y `runs/` que los espacios de trabajo en modo equipo y modo de investigación de `dsh-research-team-preset` y funciona en **Codex**, **Claude Code**, **Antigravity (modos Standard y Orchestrator)**, **Cursor**, **Gemini CLI** y **planificadores multiagente ACP** externos.
 
-**Versión 0.1.1** · **Actualizado 2026-12-29**
+**Versión 0.1.2** · **Actualizado 2026-12-30**
 
 ## Funciones clave
 
